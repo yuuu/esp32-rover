@@ -8,9 +8,9 @@ module RoverSlam
     # The X2 sits over the midpoint of the axles (cad/frame.py: the LiDAR head at X=0, Y=0)
     LIDAR_X_M = 0.0
     LIDAR_Y_M = 0.0
-    # Robot angle (counterclockwise from forward) of the X2's 0 degrees. Check it when the LiDAR
-    # arrives: put an object straight ahead and see where it lands in the map.
-    LIDAR_ANGLE_OFFSET_DEG = 0.0
+    # Robot angle (counterclockwise from forward) of the X2's 0 degrees: on this rover it faces
+    # backward. To check it, put an object straight ahead and see where it lands in the map.
+    LIDAR_ANGLE_OFFSET_DEG = 180.0
     # Samples outside this range are not used (the X2 measures 0.12 to 8 m)
     LIDAR_MIN_M = 0.12
     LIDAR_MAX_M = 6.0
