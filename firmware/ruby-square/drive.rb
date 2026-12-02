@@ -48,6 +48,10 @@ class Drive
     @stopped = true
   end
 
+  # Measured linear [m/s] and angular [rad/s] velocity
+  def measured_v = (@speed[0] + @speed[1]) / 2.0
+  def measured_w = (@speed[1] - @speed[0]) / TRACK_WIDTH_M
+
   # Call every control period: reads the encoders, updates the pose, and controls both wheel speeds
   def tick(dt)
     2.times do |i|

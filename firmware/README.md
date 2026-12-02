@@ -9,6 +9,7 @@ projects the same way.
 | [`c-square`](c-square/) | C (ESP-IDF v5.5) | Drives a 50 cm square by wheel odometry |
 | [`ruby-square`](ruby-square/) | Ruby (espinel, ESP-IDF v6.1) | The same square run in Ruby |
 | [`c-slam-bridge`](c-slam-bridge/) | C (ESP-IDF v5.5) | Streams odometry and LiDAR bytes to a SLAM host over Wi-Fi, drives at its commands |
+| [`ruby-slam-bridge`](ruby-slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
 
 ## Shared code
 - `components/rover/` is an ESP-IDF component the C projects share: motors (`motor`), encoders
@@ -17,7 +18,9 @@ projects the same way.
   pins, wheel mapping and direction, dimensions, wheel control gains. C projects add it with
   `set(EXTRA_COMPONENT_DIRS ../components)`, and keep their own parameters in their own header.
 - Ruby projects cannot use the component; `ruby-square/rover_config.rb` mirrors
-  `rover_config.h`. Keep the two the same.
+  `rover_config.h`. Keep the two the same. espinel builds a project from its own directory only,
+  so `ruby-slam-bridge` has copies of ruby-square's rover files (`rover_config`, `motor`,
+  `encoder`, `odometry`, `drive`, `button`): keep those the same too.
 
 ## Building a C project
 The project directories reach `../components`, so mount the whole `firmware/` directory:
