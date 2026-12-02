@@ -48,6 +48,17 @@ module RoverSlam
       best && best <= max_range ? best : nil
     end
 
+    # Distance from (x, y) to the nearest wall
+    def distance(x, y)
+      @segments.map do |x1, y1, x2, y2|
+        ex = x2 - x1
+        ey = y2 - y1
+        len2 = ex * ex + ey * ey
+        t = len2.zero? ? 0.0 : (((x - x1) * ex + (y - y1) * ey) / len2).clamp(0.0, 1.0)
+        Math.hypot(x - x1 - t * ex, y - y1 - t * ey)
+      end.min
+    end
+
     def bounds
       xs = @segments.flat_map { |s| [s[0], s[2]] }
       ys = @segments.flat_map { |s| [s[1], s[3]] }

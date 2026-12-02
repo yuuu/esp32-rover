@@ -5,11 +5,18 @@
 # velocity commands at 10 Hz, runs SLAM on what comes back, and writes the
 # map to <out>/map.png every few seconds.
 #
-#   bin/slam_bridge ROVER_ADDRESS [--port 5600] [--auto] [--seconds S] [--out out]
+#   bin/slam_bridge ROVER_ADDRESS [--port 5600] [--auto] [--goal X,Y] [--seconds S] [--out out]
 #
 # Keys: w/s forward/back, a/d turn, space stop, q quit. --auto wanders by
 # itself instead (for the fake rover, or a clear floor). The rover stops by
 # itself half a second after the last command, so quitting stops it.
+#
+# Going back and forth between two points: where SLAM starts is the start
+# point (h marks the current position as the start instead). Drive to the
+# other end and press g to mark it as the goal, then n: the rover plans a
+# path around what the map shows, shuttles between the two, and stops and
+# plans again when something gets in the way. Space or w/a/s/d take over.
+# --goal X,Y (metres in the map) sets the goal and starts at once.
 require "fileutils"
 require "io/console"
 require "optparse"
@@ -17,11 +24,12 @@ require "socket"
 require_relative "../lib/rover_slam"
 include RoverSlam
 
-opts = { port: Protocol::DEFAULT_PORT, auto: false, seconds: nil, out: File.expand_path("../out", __dir__) }
+opts = { port: Protocol::DEFAULT_PORT, auto: false, goal: nil, seconds: nil, out: File.expand_path("../out", __dir__) }
 OptionParser.new do |o|
   o.banner = "usage: bin/slam_bridge ROVER_ADDRESS [options]"
   o.on("--port N", Integer) { |v| opts[:port] = v }
   o.on("--auto", "wander by itself") { opts[:auto] = true }
+  o.on("--goal X,Y", Array, "shuttle between the start and (X, Y)") { |v| opts[:goal] = v.map(&:to_f) }
   o.on("--seconds S", Float, "quit after S seconds") { |v| opts[:seconds] = v }
   o.on("--out DIR") { |v| opts[:out] = v }
 end.parse!
@@ -33,6 +41,9 @@ sock = UDPSocket.new
 sock.connect(address, opts[:port])
 session = Session.new
 wander = Wander.new
+nav = Navigator.new
+nav.goal = Pose.new(*opts[:goal], 0.0) if opts[:goal]
+go_at_once = !opts[:goal].nil?
 cmd = [0.0, 0.0]
 seq = 0
 FileUtils.mkdir_p(opts[:out])
@@ -45,8 +56,12 @@ interactive = !opts[:auto] && $stdin.tty?
 
 save_map = lambda do
   slam = session.slam
+  marks = {}
+  marks[[40, 170, 40]] = [[nav.start.x, nav.start.y]] if nav.start
+  marks[[240, 140, 0]] = [[nav.goal.x, nav.goal.y]] if nav.goal
   MapImage.render(slam.map, trajectories: { [220, 40, 40] => slam.odom_trajectory,
-                                            [40, 80, 230] => slam.trajectory }).save(map_path)
+                                            [40, 80, 230] => slam.trajectory },
+                            paths: nav.path ? { [160, 40, 200] => nav.path } : {}, marks: marks).save(map_path)
 end
 
 key = lambda do
@@ -56,24 +71,51 @@ key = lambda do
 end
 
 run = lambda do
-  puts "talking to #{address}:#{opts[:port]}; #{opts[:auto] ? "wandering" : "keys: w/s/a/d, space stops, q quits"}\r"
+  keys = "keys: w/s/a/d, space stops, g marks the goal, h the start, n shuttles, q quits"
+  puts "talking to #{address}:#{opts[:port]}; #{opts[:auto] ? "wandering" : keys}\r"
   loop do
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     break if opts[:seconds] && now - started > opts[:seconds]
 
-    case key.call
+    # the first SLAM pose is the start point unless h marked another
+    nav.start ||= session.slam.trajectory.first
+    if go_at_once && nav.ready?
+      nav.go!
+      go_at_once = false
+    end
+
+    k = key.call
+    nav.stop! if %w[w s a d].include?(k) || k == " "
+    case k
     when "w" then cmd = [SPEED, 0.0]
     when "s" then cmd = [-SPEED, 0.0]
     when "a" then cmd = [0.0, TURN]
     when "d" then cmd = [0.0, -TURN]
     when " " then cmd = [0.0, 0.0]
+    when "g", "h"
+      pose = session.current_pose
+      if pose.nil?
+        print "no position yet\r\n"
+      else
+        k == "g" ? nav.goal = pose : nav.start = pose
+        print "#{k == "g" ? "goal" : "start"} marked at #{pose}\r\n"
+      end
+    when "n"
+      if nav.ready?
+        cmd = [0.0, 0.0]
+        nav.go!
+      else
+        print "mark the goal first (g)\r\n"
+      end
     when "q", "\u0003" then break
     end
 
     if now >= next_cmd
       next_cmd += 0.1
-      if opts[:auto]
-        pts = session.last_scan ? session.slam.robot_points(session.last_scan) : []
+      pts = session.last_scan ? session.slam.robot_points(session.last_scan) : []
+      if nav.active?
+        cmd = nav.update(session.current_pose, pts, session.slam.map, now)
+      elsif opts[:auto]
         cmd = pts.empty? ? [0.0, 0.0] : wander.command(pts)
       end
       sock.send(Protocol.command(*cmd, seq: seq += 1, t_ms: ((now - started) * 1000).round), 0)
@@ -99,7 +141,7 @@ run = lambda do
                  "waiting for the rover..."
                end
       flags = o && o.flags & Protocol::FLAG_ESTOP != 0 ? "  [E-STOP]" : ""
-      print "#{status}#{flags}\r\n"
+      print "#{status}#{flags}  #{nav.status}\r\n"
     end
     if now >= next_save && session.slam.scans.positive?
       next_save += 5

@@ -58,6 +58,13 @@ module RoverSlam
       end
     end
 
+    # Where the rover is now: the last SLAM pose moved on by the odometry since that scan
+    def current_pose
+      return nil if @last_step.nil? || @odom.nil?
+
+      @last_step.pose.compose(@last_step.odom.relative(Pose.new(@odom.x, @odom.y, @odom.theta)))
+    end
+
     private
 
     def process(scan, t_ms)
