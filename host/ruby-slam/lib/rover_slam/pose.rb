@@ -25,6 +25,7 @@ module RoverSlam
 
     def distance(other) = Math.hypot(other.x - x, other.y - y)
 
-    def to_s = format("(%.3f, %.3f, %.1f deg)", x, y, theta * 180 / Math::PI)
+    # theta is not wrapped (it keeps counting turns), so wrap it only for display
+    def to_s = format("(%.3f, %.3f, %.1f deg)", x, y, Pose.wrap(theta) * 180 / Math::PI)
   end
 end

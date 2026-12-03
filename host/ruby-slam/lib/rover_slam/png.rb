@@ -57,8 +57,9 @@ module RoverSlam
   module MapImage
     module_function
 
-    # trajectories: { [r, g, b] => [Pose, ...] }; walls: optional [[x1, y1, x2, y2], ...] drawn faintly
-    def render(map, trajectories: {}, walls: [], scale: 3, margin: 10)
+    # trajectories: { [r, g, b] => [Pose, ...] }; walls: optional [[x1, y1, x2, y2], ...] drawn faintly;
+    # paths: { [r, g, b] => [[x, y], ...] }; marks: { [r, g, b] => [[x, y], ...] } drawn as large dots
+    def render(map, trajectories: {}, walls: [], paths: {}, marks: {}, scale: 3, margin: 10)
       bounds = map.known_bounds || [map.size / 2 - 10, map.size / 2 - 10, map.size / 2 + 10, map.size / 2 + 10]
       i0, j0, i1, j1 = bounds
       i0 -= margin
@@ -91,6 +92,13 @@ module RoverSlam
         b = to_px.call(x2, y2)
         img.line(a[0].round, a[1].round, b[0].round, b[1].round, [230, 160, 60])
       end
+      paths.each do |color, pts|
+        pts.each_cons(2) do |p, q|
+          a = to_px.call(*p)
+          b = to_px.call(*q)
+          img.line(a[0].round, a[1].round, b[0].round, b[1].round, color)
+        end
+      end
       trajectories.each do |color, poses|
         poses.each_cons(2) do |p, q|
           a = to_px.call(p.x, p.y)
@@ -101,6 +109,12 @@ module RoverSlam
 
         e = to_px.call(poses.last.x, poses.last.y)
         img.dot(e[0].round, e[1].round, color, 2)
+      end
+      marks.each do |color, pts|
+        pts.each do |p|
+          e = to_px.call(*p)
+          img.dot(e[0].round, e[1].round, color, 4)
+        end
       end
       img
     end
