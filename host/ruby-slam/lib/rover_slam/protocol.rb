@@ -2,7 +2,9 @@
 
 module RoverSlam
   # UDP packets between the rover and the host. The other side is
-  # firmware/c-slam-bridge/main/protocol.h: keep the two the same.
+  # firmware/c-slam-bridge/main/protocol.h: keep the two the same. The
+  # packets and flags marked ruby-slam-standalone are only in
+  # firmware/ruby-slam-standalone/link.rb; the bridges ignore them.
   # Little-endian, packed: a header of magic 'R', type, seq (u16) and t_ms
   # (u32), then the payload.
   module Protocol
