@@ -57,7 +57,7 @@ algorithms are host/ruby-slam's, with every per-point step in Integers and typed
 | `planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
 | `navigator.rb` | shuttling: pure pursuit, turning on the spot, stopping for obstacles |
 | `sense.rb` | the messages between the VMs |
-| `route.rb` | the route in the flash (espinel's `nvs` package) |
+| `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `link.rb` | teaching's UDP packets, plus `P` (the route), `Q` (state), `F` (forget), `B` (restart) |
 | `standalone_config.rb` | the parameters |
 | `rover_config.rb`, `motor.rb`, `encoder.rb`, `odometry.rb`, `drive.rb`, `button.rb`, `lidar.rb` | the rover, copied from `ruby-slam-bridge`: keep them the same |
@@ -65,8 +65,8 @@ algorithms are host/ruby-slam's, with every per-point step in Integers and typed
 | `partitions.csv` | 8 MB flash with a 4 MB app |
 
 ## Building
-It needs espinel's `task` package (branch `task-redesign`), its `nvs` package and
-`Machine.reset` (branch `nvs-package`, on top of it), and in the espinel checkout's `sdkconfig`
+It needs espinel's `task` package (branch `task-redesign`), its `preferences` package and
+`Machine.reset` (branch `nvs-package`, on top of it: yuuu/espinel#43), and in the espinel checkout's `sdkconfig`
 (generated, not in git):
 
 ```

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "nvs"
+require "preferences"
 
-# The route taught from the host, kept in the flash (espinel's nvs package)
+# The route taught from the host, kept in the flash (espinel's preferences package)
 # so it outlives a reset and a power cut: where the goal is seen from the
 # start point, as "x_mm,y_mm,theta_mrad". The rover runs it after being
 # put back on the start point, facing the way it faced there.
@@ -12,7 +12,7 @@ module Route
 
   # [x, y, theta] in metres and radians, or nil when none was taught
   def self.load
-    s = NVS.new(NAMESPACE)[KEY]
+    s = Preferences.new(NAMESPACE)[KEY]
     return nil if s.nil?
 
     v = s.split(",")
@@ -22,11 +22,11 @@ module Route
   end
 
   def self.save(x, y, theta)
-    NVS.new(NAMESPACE)[KEY] = "#{(x * 1000).round},#{(y * 1000).round},#{(theta * 1000).round}"
+    Preferences.new(NAMESPACE)[KEY] = "#{(x * 1000).round},#{(y * 1000).round},#{(theta * 1000).round}"
   end
 
   def self.clear
-    NVS.new(NAMESPACE).delete(KEY)
+    Preferences.new(NAMESPACE).delete(KEY)
   end
 
   def self.describe(r)
