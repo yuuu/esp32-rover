@@ -10,6 +10,7 @@ projects the same way.
 | [`ruby-square`](ruby-square/) | Ruby (espinel, ESP-IDF v6.1) | The same square run in Ruby |
 | [`c-slam-bridge`](c-slam-bridge/) | C (ESP-IDF v5.5) | Streams odometry and LiDAR bytes to a SLAM host over Wi-Fi, drives at its commands |
 | [`ruby-slam-bridge`](ruby-slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
+| [`ruby-slam-bench`](ruby-slam-bench/) | Ruby (espinel, ESP-IDF v6.1) | Measures whether the host's SLAM can run on the rover itself (no driving) |
 
 ## Shared code
 - `components/rover/` is an ESP-IDF component the C projects share: motors (`motor`), encoders
