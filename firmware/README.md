@@ -10,6 +10,7 @@ projects the same way.
 | [`ruby-square`](ruby-square/) | Ruby (espinel, ESP-IDF v6.1) | The same square run in Ruby |
 | [`c-slam-bridge`](c-slam-bridge/) | C (ESP-IDF v5.5) | Streams odometry and LiDAR bytes to a SLAM host over Wi-Fi, drives at its commands |
 | [`ruby-slam-bridge`](ruby-slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
+| [`ruby-slam-standalone`](ruby-slam-standalone/) | Ruby (espinel, ESP-IDF v6.1) | Shuttles between two points with SLAM on the rover itself, no PC (taught once over Wi-Fi) |
 | [`ruby-slam-bench`](ruby-slam-bench/) | Ruby (espinel, ESP-IDF v6.1) | Measures whether the host's SLAM can run on the rover itself (no driving) |
 
 ## Shared code
@@ -20,7 +21,7 @@ projects the same way.
   `set(EXTRA_COMPONENT_DIRS ../components)`, and keep their own parameters in their own header.
 - Ruby projects cannot use the component; `ruby-square/rover_config.rb` mirrors
   `rover_config.h`. Keep the two the same. espinel builds a project from its own directory only,
-  so `ruby-slam-bridge` has copies of ruby-square's rover files (`rover_config`, `motor`,
+  so `ruby-slam-bridge` and `ruby-slam-standalone` have copies of ruby-square's rover files (`rover_config`, `motor`,
   `encoder`, `odometry`, `drive`, `button`): keep those the same too.
 
 ## Building a C project

@@ -12,6 +12,10 @@
 enum {
     // host -> rover
     PKT_CMD = 'C',     // cmd_payload_t: velocity command. Send every 100 ms; 0, 0 to stop
+    PKT_ROUTE = 'P',   // route_payload_t: only ruby-slam-standalone takes it (this bridge ignores it)
+    PKT_PING = 'Q',    // no payload: ruby-slam-standalone streams ODOM back (its state in the flags)
+    PKT_FORGET = 'F',  // no payload: ruby-slam-standalone forgets its route
+    PKT_REBOOT = 'B',  // no payload: ruby-slam-standalone restarts
     // rover -> host
     PKT_ODOM = 'O',    // odom_payload_t, every ODOM_PERIOD_MS
     PKT_LIDAR = 'L',   // the bytes the X2 sent since the last one, as they came (up to LIDAR_CHUNK)
@@ -30,6 +34,10 @@ typedef struct __attribute__((packed)) {
 } cmd_payload_t;
 
 typedef struct __attribute__((packed)) {
+    float x, y, theta;   // the goal seen from the start point [m, m, rad]
+} route_payload_t;
+
+typedef struct __attribute__((packed)) {
     float x, y, theta;   // pose from wheel odometry [m, m, rad] (theta continuous)
     float v, w;          // measured velocities [m/s, rad/s]
     uint8_t flags;       // ODOM_FLAG_*
@@ -37,3 +45,6 @@ typedef struct __attribute__((packed)) {
 
 #define ODOM_FLAG_STOPPED 0x01   // stopped by the BOOT button or the command watchdog
 #define ODOM_FLAG_ESTOP 0x02     // stopped by the BOOT button (press again to release)
+#define ODOM_FLAG_ROUTE 0x04     // ruby-slam-standalone: a route is stored
+#define ODOM_FLAG_STANDALONE 0x08 // ruby-slam-standalone: running standalone, not teaching
+#define ODOM_FLAG_RUNNING 0x10    // ruby-slam-standalone: shuttling

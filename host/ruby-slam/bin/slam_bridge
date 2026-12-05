@@ -17,6 +17,15 @@
 # path around what the map shows, shuttles between the two, and stops and
 # plans again when something gets in the way. Space or w/a/s/d take over.
 # --goal X,Y (metres in the map) sets the goal and starts at once.
+#
+# With firmware/ruby-slam-standalone, g does the rest too: it sends the
+# route (the goal as seen from the start) until the rover has stored it,
+# drives the rover back to the start, turns it the way it faced there, and
+# restarts it into standalone, where it starts shuttling 10 s after boot
+# (bin/slam_bridge quits then). w/a/s/d or space cancel the way back. X
+# forgets the stored route; bin/rover_ctl teach forgets and restarts into
+# teaching, without SLAM. (With firmware/c-slam-bridge the rover stores
+# nothing: g only marks the goal, for n.)
 require "fileutils"
 require "io/console"
 require "optparse"
@@ -53,6 +62,13 @@ next_cmd = started
 next_save = started + 5
 next_status = started + 1
 interactive = !opts[:auto] && $stdin.tty?
+route_start = nil  # the start of the route g sent
+restarting = false # after g: going back to route_start, then restarting the rover
+reboot_at = nil    # when the restart was last asked; nil until then
+reboot_sent = false
+route_packet = nil # g: the route being sent, until the rover confirms it
+route_until = route_next = nil
+last_rx = started  # when the last packet came from the rover
 
 save_map = lambda do
   slam = session.slam
@@ -71,7 +87,7 @@ key = lambda do
 end
 
 run = lambda do
-  keys = "keys: w/s/a/d, space stops, g marks the goal, h the start, n shuttles, q quits"
+  keys = "keys: w/s/a/d, space stops, h marks the start, g the goal (stored on the rover, which then returns and runs it), n shuttles, X forgets the route, q quits"
   puts "talking to #{address}:#{opts[:port]}; #{opts[:auto] ? "wandering" : keys}\r"
   loop do
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -85,7 +101,15 @@ run = lambda do
     end
 
     k = key.call
-    nav.stop! if %w[w s a d].include?(k) || k == " "
+    if %w[w s a d].include?(k) || k == " "
+      nav.stop!
+      if (restarting || route_packet) && !reboot_sent
+        restarting = false
+        reboot_at = nil
+        route_packet = nil
+        print "going back and restarting cancelled\r\n"
+      end
+    end
     case k
     when "w" then cmd = [SPEED, 0.0]
     when "s" then cmd = [-SPEED, 0.0]
@@ -99,6 +123,19 @@ run = lambda do
       else
         k == "g" ? nav.goal = pose : nav.start = pose
         print "#{k == "g" ? "goal" : "start"} marked at #{pose}\r\n"
+        o = session.odom
+        if k == "g" && o && o.flags & Protocol::FLAG_STANDALONE != 0
+          print "the rover is running standalone: bin/rover_ctl teach first, to teach it a new route\r\n"
+        elsif k == "g" && nav.ready?
+          r = nav.start.relative(nav.goal)
+          route_packet = [r.x, r.y, r.theta]
+          route_until = now + 5.0
+          route_next = now
+          route_start = nav.start
+          cmd = [0.0, 0.0]
+          nav.stop!
+          print "sending the route to the rover: goal at #{r} from the start\r\n"
+        end
       end
     when "n"
       if nav.ready?
@@ -107,6 +144,9 @@ run = lambda do
       else
         print "mark the goal first (g)\r\n"
       end
+    when "X"
+      sock.send(Protocol.forget(seq: seq += 1), 0)
+      print "asked the rover to forget its route\r\n"
     when "q", "\u0003" then break
     end
 
@@ -126,6 +166,43 @@ run = lambda do
       break unless data.is_a?(String)
 
       session.receive(data)
+      last_rx = now
+    end
+
+    # g: send the route until the rover's flags show it stored it, then go
+    # back to the start
+    if route_packet
+      if session.odom && session.odom.flags & Protocol::FLAG_ROUTE != 0 && now > route_next - 0.4
+        print "the rover stored the route [ROUTE STORED]; going back to the start #{route_start}, " \
+              "then restarting it (w/a/s/d or space cancel)\r\n"
+        route_packet = nil
+        restarting = true
+        nav.home!(route_start)
+      elsif now >= route_until
+        print "the rover did not store the route (not ruby-slam-standalone, or lost): g again to retry, " \
+              "n to shuttle from here\r\n"
+        route_packet = nil
+      elsif now >= route_next
+        sock.send(Protocol.route(*route_packet, seq: seq += 1), 0)
+        route_next = now + 0.5
+      end
+    end
+
+    # back at the start: ask every second until the rover goes quiet: it has
+    # restarted
+    if restarting
+      reboot_at ||= now - 1.0 if nav.home?
+      if reboot_at
+        if reboot_sent && now - last_rx > 1.0
+          print "the rover is restarting (standalone with a route: it shuttles 10 s after boot)\r\n"
+          break
+        end
+        if now - reboot_at >= 1.0
+          sock.send(Protocol.reboot(seq: seq += 1), 0)
+          reboot_at = now
+          reboot_sent = true
+        end
+      end
     end
 
     if now >= next_status
@@ -141,6 +218,7 @@ run = lambda do
                  "waiting for the rover..."
                end
       flags = o && o.flags & Protocol::FLAG_ESTOP != 0 ? "  [E-STOP]" : ""
+      flags += "  [ROUTE STORED]" if o && o.flags & Protocol::FLAG_ROUTE != 0
       print "#{status}#{flags}  #{nav.status}\r\n"
     end
     if now >= next_save && session.slam.scans.positive?

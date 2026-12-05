@@ -88,4 +88,24 @@ class NavigationTest < Minitest::Test
     nav.update(Pose.new(0.98, 0.0, 0.0), [], map, 5.0 + Navigator::DWELL_S + 0.1)
     assert_same nav.start, nav.target
   end
+
+  def test_home_drives_back_turns_to_the_heading_and_stays
+    nav = Navigator.new
+    map = room_map
+    home = Pose.new(0.0, 0.0, Math::PI / 2)
+    nav.home!(home)
+    v, = nav.update(Pose.new(1.0, 0.0, Math::PI), [], map, 0.0)
+    assert_operator v, :>, 0.0
+    assert_same home, nav.target
+    # there, facing the other way: turns on the spot, never dwells or turns back
+    v, w = nav.update(Pose.new(0.02, 0.0, 0.0), [], map, 5.0)
+    assert_equal 0.0, v
+    assert_operator w, :>, 0.0
+    assert_equal :aligning, nav.state
+    refute nav.home?
+    assert_equal [0.0, 0.0], nav.update(Pose.new(0.02, 0.0, Math::PI / 2 - 0.01), [], map, 6.0)
+    assert nav.home?
+    assert_equal [0.0, 0.0], nav.update(Pose.new(0.02, 0.0, Math::PI / 2 - 0.01), [], map, 20.0)
+    assert_equal 0, nav.legs
+  end
 end
