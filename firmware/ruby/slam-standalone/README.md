@@ -52,10 +52,10 @@ algorithms are host/slam's, with every per-point step in Integers and typed with
 | `main.rb` | boot: teaching or standalone; the core 0 loop of each |
 | `tasks/slam.rb` | the slam VM's loop |
 | `brain.rb` | what the slam VM does, with no Task in it (`sim/run.rb` runs it in CRuby) |
-| `int_slam.rb` | the map, scan matcher and SLAM in Integers (from `ruby/slam-bench`) |
-| `x2_parser.rb` | the X2's packets into robot-frame points, in Integers, with lookup tables |
-| `planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
-| `navigator.rb` | shuttling: pure pursuit, turning on the spot, stopping for obstacles |
+| `slam/int_slam.rb` | the map, scan matcher and SLAM in Integers (from `ruby/slam-bench`). The files under `slam/` are the algorithms alone, with no project setting in them |
+| `slam/x2_parser.rb` | the X2's packets into robot-frame points, in Integers, with lookup tables |
+| `slam/planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
+| `slam/navigator.rb` | shuttling: pure pursuit, turning on the spot, stopping for obstacles |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `standalone_config.rb` | the parameters |

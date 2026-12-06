@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require_relative "standalone_config"
-require_relative "int_slam"
-require_relative "x2_parser"
-require_relative "navigator"
+require_relative "slam/int_slam"
+require_relative "slam/x2_parser"
+require_relative "slam/navigator"
 
 # Everything the slam VM does, as host/slam's Session, Slam and
 # Navigator do it on the PC: parse the X2's bytes into rotations, run SLAM on
