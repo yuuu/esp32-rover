@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-# Runs the slam VM's Brain in CRuby against host/ruby-slam's simulated rover
+# Runs the slam VM's Brain in CRuby against host/slam's simulated rover
 # (SimRover in its sample room), faster than real time: the rover's odometry
 # and X2 bytes go into Brain#sense every SENSE_PERIOD_MS, as main.rb sends
 # them, and Brain's commands drive the rover. Prints how close the rover
-# really came to each end, as host/ruby-slam's bin/simulate --goal does.
+# really came to each end, as host/slam's bin/rover simulate --goal does.
 #
-#   ruby sim/run.rb [--goal X,Y] [--seconds 120] [--seed 1] [--obstacle]
+#   ruby firmware/ruby/slam-standalone/sim/run.rb [--goal X,Y] [--seconds 120] [--seed 1] [--obstacle]
 require "optparse"
-require_relative "../../../host/ruby-slam/lib/rover_slam"
+require_relative "../../../../host/slam/lib/rover_slam"
 require_relative "../brain"
 require_relative "../sense"
 
@@ -66,7 +66,7 @@ wall = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     arrivals << [legs, t_ms / 1000.0, err]
     puts format("leg %d at %.1f s: %.3f m from the %s (truth)", legs, t_ms / 1000.0, err, legs.odd? ? "goal" : "start")
   end
-  # as bin/simulate --obstacle: a 30 cm box in the middle of the path back,
+  # as bin/rover simulate --obstacle: a 30 cm box in the middle of the path back,
   # once the rover is on it
   if opts[:obstacle] && !dropped && legs == 1 && brain.nav.state == Navigator::DRIVING
     planner = brain.nav.instance_variable_get(:@planner)

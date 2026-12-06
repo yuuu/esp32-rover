@@ -2,7 +2,7 @@
 
 require_relative "int_slam"
 
-# host/ruby-slam's YDLidarX2::Parser in Integers: turns the X2's byte stream
+# host/slam's YDLidarX2::Parser in Integers: turns the X2's byte stream
 # into rotations of robot-frame points in IntSlam's units (U).
 #
 # Each packet is

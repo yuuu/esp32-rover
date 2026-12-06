@@ -1,9 +1,9 @@
 // SLAM bridge: the rover as a Wi-Fi sensor and actuator node for a host running SLAM
-// (host/ruby-slam).
+// (host/slam).
 //
 // After joining Wi-Fi it listens on UDP (protocol.h). Once a host sends it a packet, it streams
 // wheel odometry every ODOM_PERIOD_MS and the YDLIDAR X2's raw bytes to that host, and drives at
-// the velocity the host commands. Unlike c-square it never moves on its own: with no command for
+// the velocity the host commands. Unlike c/square it never moves on its own: with no command for
 // CMD_TIMEOUT_MS it stops. The BOOT button is an emergency stop; press it again to release.
 #include <math.h>
 

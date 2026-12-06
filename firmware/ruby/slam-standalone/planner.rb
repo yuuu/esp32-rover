@@ -2,7 +2,7 @@
 
 require_relative "int_slam"
 
-# host/ruby-slam's Planner in Integers: A* over the map's cells, with the
+# host/slam's Planner in Integers: A* over the map's cells, with the
 # walls inflated by the rover's size.
 #
 # A cell whose centre is closer than the rover's radius to a wall cannot be

@@ -1,7 +1,7 @@
-# c-slam-bridge
+# c/slam-bridge
 
 Makes the rover a Wi-Fi sensor and actuator node for a SLAM host
-([`host/ruby-slam`](../../host/ruby-slam/)):
+([`host/slam`](../../../host/slam/)):
 
 - Joins Wi-Fi and listens on UDP port 5600.
 - Once a host sends it a packet, streams to that host:
@@ -12,7 +12,7 @@ Makes the rover a Wi-Fi sensor and actuator node for a SLAM host
   the acceleration limits. With no command for 500 ms it stops: it never moves on its own.
 - The BOOT button is an emergency stop; press it again to release.
 
-The packets are in `main/protocol.h` (and `host/ruby-slam/lib/rover_slam/protocol.rb`).
+The packets are in `main/protocol.h` (and `host/slam/lib/rover_slam/protocol.rb`).
 The parameters are in `main/bridge_config.h`; the hardware, including the LiDAR pins, in
 `../components/rover/include/rover_config.h`.
 
@@ -23,5 +23,5 @@ cp sdkconfig.local.example sdkconfig.local   # ignored by git
 rm -f sdkconfig                              # so the next build picks the settings up
 ```
 
-Then build as in [../README.md](../README.md) (`-w /firmware/c-slam-bridge`). The log prints the
-address the rover got; give it to `bin/slam_bridge`.
+Then build as in [../../README.md](../../README.md) (`-w /firmware/slam-bridge`). The log prints
+the address the rover got; give it to the host's `bin/rover drive`.

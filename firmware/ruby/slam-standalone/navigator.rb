@@ -3,7 +3,7 @@
 require_relative "int_slam"
 require_relative "planner"
 
-# host/ruby-slam's Navigator: drives back and forth between two points.
+# host/slam's Navigator: drives back and forth between two points.
 # Plans a path on the SLAM map (Planner), follows it (pure pursuit, turning
 # on the spot when the path points well away), stops when something is close
 # ahead, and plans again around it. It runs a few times a second, so its

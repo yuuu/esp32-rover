@@ -1,6 +1,6 @@
 #pragma once
 
-// UDP packets between the rover and the host (host/ruby-slam/lib/rover_slam/protocol.rb is the
+// UDP packets between the rover and the host (host/slam/lib/rover_slam/protocol.rb is the
 // other side: keep the two the same). Little-endian, packed, each starting with a header.
 //
 // The rover listens on CONFIG_ROVER_UDP_PORT. It sends nothing until a host sends it a packet,
@@ -38,5 +38,5 @@ typedef struct __attribute__((packed)) {
 #define ODOM_FLAG_STOPPED 0x01   // stopped by the BOOT button or the command watchdog
 #define ODOM_FLAG_ESTOP 0x02     // stopped by the BOOT button (press again to release)
 
-// ruby-slam-standalone uses more packet types ('P', 'Q', 'F', 'B') and flags (0x04, 0x08,
-// 0x10) on top of these; see its link.rb. This bridge ignores them.
+// ruby/slam-standalone uses more packet types ('P', 'Q', 'F', 'B') and flags (0x04, 0x08,
+// 0x10) on top of these; see firmware/ruby/packages/rover/link.rb. This bridge ignores them.

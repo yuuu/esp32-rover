@@ -3,12 +3,10 @@
 # Parameters of the standalone SLAM rover. The hardware is in
 # rover_config.rb; the Wi-Fi network (for teaching) in config.rb.
 
-# ---------------------------------------------------------------- teaching (Wi-Fi, as ruby-slam-bridge)
+# ---------------------------------------------------------------- teaching (Wi-Fi, as ruby/slam-bridge)
 UDP_PORT = 5600            # the port the rover listens on
 ODOM_PERIOD_MS = 20        # odometry packets at 50 Hz
 CMD_TIMEOUT_MS = 500       # stop when no command came for this long
-LIDAR_UART = 1
-LIDAR_BAUDRATE = 115_200
 LIDAR_CHUNK = 512          # the most X2 bytes in one packet
 LIDAR_FLUSH_MS = 20        # send what came at least this often
 
@@ -30,7 +28,7 @@ START_DELAY_S = 10.0       # standalone: start shuttling this long after boot (B
 REBOOT_DELAY_MS = 200      # after the host's reboot: the last packets go out first
 SENSE_BACKLOG = 4096       # X2 bytes kept while the slam VM's queue is full
 
-# ---------------------------------------------------------------- SLAM (host/ruby-slam/lib/rover_slam/config.rb)
+# ---------------------------------------------------------------- SLAM (host/slam/lib/rover_slam/config.rb)
 MAP_SIZE_M = 16.0          # the map, centred on the start point, at 3 cm
 MAP_RES_MM = 30
 LIDAR_ANGLE_OFFSET_DEG = 180.0 # robot angle of the X2's 0 degrees: it faces backward on this rover

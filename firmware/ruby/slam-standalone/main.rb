@@ -1,11 +1,11 @@
 # Standalone SLAM rover: shuttles between two points with no PC, running
-# host/ruby-slam's SLAM, planner and navigator on the rover itself, in Ruby on
+# host/slam's SLAM, planner and navigator on the rover itself, in Ruby on
 # espinel (https://github.com/yuuu/espinel).
 #
 # Two modes, chosen at boot by whether a route is stored in the flash:
 #
-# - Teaching (no route): the SLAM bridge of ruby-slam-bridge. Over Wi-Fi the
-#   host (host/ruby-slam's bin/slam_bridge) drives the rover, marks the
+# - Teaching (no route): the SLAM bridge of ruby/slam-bridge. Over Wi-Fi the
+#   host (host/slam's bin/rover drive) drives the rover, marks the
 #   start and the goal (g), and sends the route; the rover stores it, and the
 #   host drives it back to the start and restarts it.
 # - Standalone (a route): put the rover on the start point, facing the way
@@ -15,7 +15,7 @@
 #   reset teaches again.
 #
 # In both modes the host can also, over Wi-Fi, forget the route and restart
-# the rover (host/ruby-slam's bin/rover_ctl, or R in bin/slam_bridge):
+# the rover (host/slam's bin/rover teach, or X in bin/rover drive):
 # standalone joins the network at boot too, for WIFI_WAIT_S at most, but only
 # listens for those (and runs without it if there is none).
 #
@@ -30,15 +30,13 @@ require "task"
 require "network"
 require "machine"
 require "memory"
-require_relative "rover_config"
+require "rover"
+require "rover/lidar"
+require "rover/link"
 require_relative "standalone_config"
 require_relative "route"
-require_relative "drive"
-require_relative "button"
-require_relative "lidar"
 require_relative "sense"
 require_relative "config"
-require_relative "link"
 
 DT = CONTROL_PERIOD_MS / 1000.0
 
@@ -109,7 +107,7 @@ def standalone(route)
   booted = now
   # The slam VM, its stack and the queues first, while internal RAM is free:
   # FreeRTOS takes stacks and queues from internal RAM only, and Ruby's small
-  # objects fill it up (see ../ruby-slam-bench).
+  # objects fill it up (see ../slam-bench).
   sense_q = Task::Queue.new(:sense, 16)
   command_q = Task::Queue.new(:command, 4)
   Task.new(:slam, core: SLAM_CORE, stack_size: 32 * 1024)
@@ -121,7 +119,7 @@ def standalone(route)
   link = nil
   if join_wifi(WIFI_WAIT_S)
     internal_ram("with Wi-Fi")
-    link = Link.new(UDP_PORT)
+    link = Link.new(UDP_PORT, CMD_TIMEOUT_MS)
     puts "Listening on UDP port #{UDP_PORT} (the host can forget the route and restart the rover)"
   else
     puts "Running without Wi-Fi: only BOOT controls the rover"
@@ -253,13 +251,13 @@ end
 # ---------------------------------------------------------------- teaching
 
 def teach
-  puts "No route stored: teaching. On the host: bin/slam_bridge <this rover's address>, " \
+  puts "No route stored: teaching. On the host: bin/rover drive <this rover's address>, " \
        "drive to the goal and press g: the host stores the route, brings the rover back and restarts it."
   drive = Drive.new
   drive.stop
   button = Button.new
   sleep 5 until join_wifi(60)
-  link = Link.new(UDP_PORT)
+  link = Link.new(UDP_PORT, CMD_TIMEOUT_MS)
   puts "Listening on UDP port #{UDP_PORT}"
   lidar = Lidar.new
 
@@ -333,7 +331,7 @@ def teach
     lidar_ticks += 1
     if lidar.pending >= LIDAR_CHUNK || (lidar_ticks >= LIDAR_FLUSH_MS / CONTROL_PERIOD_MS && lidar.pending > 0)
       lidar_ticks = 0
-      link.send_lidar(t_ms, lidar.take) while lidar.pending > 0
+      link.send_lidar(t_ms, lidar.take(LIDAR_CHUNK)) while lidar.pending > 0
     end
   end
 end

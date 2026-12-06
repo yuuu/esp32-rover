@@ -1,6 +1,6 @@
-# ruby-slam-bench
+# ruby/slam-bench
 
-Checks on the XIAO ESP32-S3 itself whether [`host/ruby-slam`](../../host/ruby-slam/)'s SLAM can
+Checks on the XIAO ESP32-S3 itself whether [`host/slam`](../../../host/slam/)'s SLAM can
 run on the rover in Ruby ([espinel](https://github.com/yuuu/espinel)), so the rover could drive
 without a PC. Nothing is driven and nothing needs wiring: it prints its measurements to the console.
 
@@ -9,10 +9,10 @@ without a PC. Nothing is driven and nothing needs wiring: it prints its measurem
 | 1 | Float is a `double`, and the ESP32-S3's FPU is single precision only: how slow is it? | ns per iteration of Integer and Float loops, `Math.cos`, an Array of Floats against `String#getbyte` |
 | 2 | How much memory does a map take? | bytes per element of an Array of Float / Integer / true-false and of a byte String, and the host's 16 m map from them |
 | 3 | Can a scan cross `Task::Queue`, which carries Strings only? | `pack` / `unpack("s<*")` of a 500-point scan, its size and time |
-| 4 | How long does one scan match take? | host/ruby-slam's `ScanMatcher` as it is, `ByteMatcher` (the coarse search on a byte field), and `IntSlam` (Integers throughout): match, insert and a whole SLAM step |
+| 4 | How long does one scan match take? | host/slam's `ScanMatcher` as it is, `ByteMatcher` (the coarse search on a byte field), and `IntSlam` (Integers throughout): match, insert and a whole SLAM step |
 | 5 | Does matching on one core leave a 10 ms control loop on the other on time? | how late the loop's ticks wake: alone, with the matching inline, with `tasks/slam.rb` matching on core 1 |
 
-`pose.rb`, `grid_map.rb` and `scan_matcher.rb` are copies of host/ruby-slam's, unchanged.
+`pose.rb`, `grid_map.rb` and `scan_matcher.rb` are copies of host/slam's, unchanged.
 `room.rb` scans a small simulated room, the same on every run and in every VM, so the map and
 the scan to match need no sensor.
 
@@ -22,7 +22,7 @@ the scan to match need no sensor.
 | `tasks/slam.rb` | the slam VM on core 1: builds the map, then runs an `IntSlam` step on every scan it is sent |
 | `bench.rb` | 1, 3 and 4, which need nothing of espinel's |
 | `byte_matcher.rb` | `ScanMatcher` with the coarse search on a byte field |
-| `int_slam.rb` | `GridMap` and `ScanMatcher` in Integers, with inline RBS types: what the rover would run |
+| `int_slam.rb` | `GridMap` and `ScanMatcher` in Integers, with inline RBS types: what the rover would run (kept as measured; ruby/slam-standalone's has grown from it) |
 | `scan_codec.rb` | a scan as an int16 String |
 | `room.rb`, `slam_setup.rb` | the room, its map and the scan to match |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
@@ -51,9 +51,9 @@ branch, before it was merged).
 
 ```sh
 cd path/to/espinel
-cp path/to/esp32-rover/firmware/ruby-slam-bench/partitions.csv build/partitions-8mb.csv
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby-slam-bench
-sleep 600 | bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby-slam-bench
+cp path/to/esp32-rover/firmware/ruby/slam-bench/partitions.csv build/partitions-8mb.csv
+bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/slam-bench
+sleep 600 | bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/slam-bench
 ```
 
 The whole run takes a few minutes. `rake qemu` runs it too, but QEMU's timings mean nothing.

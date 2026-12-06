@@ -4,7 +4,7 @@ require "memory"
 require "task"
 require_relative "bench"
 
-# Checks, on the XIAO ESP32-S3 itself, whether host/ruby-slam's SLAM can run
+# Checks, on the XIAO ESP32-S3 itself, whether host/slam's SLAM can run
 # on the rover in Ruby (espinel): how fast Float is, how much memory a map
 # takes, whether a scan crosses Task::Queue, how long one scan match takes,
 # and whether a match on core 1 leaves a 10 ms control loop on the other
@@ -46,7 +46,7 @@ def memory_bench(n = 5_000)
     made = nil
     puts "  #{name.ljust(22)} #{Bench.f(per[name], 2).rjust(6)}"
   end
-  cells = 534 * 534 # host/ruby-slam's map: 16 m at 3 cm
+  cells = 534 * 534 # host/slam's map: 16 m at 3 cm
   host = cells * (2 * per["Array of Float"] + per["Array of true/false"])
   bytes = cells * 2 * per["String of bytes"]
   puts "  16 m map at 3 cm (#{cells} cells): as on the host (2 Float + 1 bool arrays) #{kb(host)}, " \
@@ -132,7 +132,7 @@ def parallel_bench(slam, scans, poses)
   puts "  #{internal_line}"
 end
 
-puts "ruby-slam-bench on core #{Task.core}"
+puts "slam-bench on core #{Task.core}"
 puts internal_line
 # The task, its stack and the queues come first, while internal RAM is free:
 # with PSRAM, malloc keeps putting Ruby's small objects in internal RAM until

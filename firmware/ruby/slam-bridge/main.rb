@@ -1,24 +1,22 @@
 # SLAM bridge: the rover as a Wi-Fi sensor and actuator node for a host running SLAM
-# (host/ruby-slam). The Ruby version of firmware/c-slam-bridge, run by espinel
+# (host/slam). The Ruby version of firmware/c/slam-bridge, run by espinel
 # (https://github.com/yuuu/espinel).
 #
-# After joining Wi-Fi it listens on UDP (link.rb). Once a host sends it a packet, it streams
-# wheel odometry every ODOM_PERIOD_MS and the YDLIDAR X2's raw bytes to that host, and drives at
-# the velocity the host commands. Unlike ruby-square it never moves on its own: with no command
-# for CMD_TIMEOUT_MS it stops. The BOOT button is an emergency stop; press it again to release.
+# After joining Wi-Fi it listens on UDP (link.rb in ../packages/rover). Once a host sends it a
+# packet, it streams wheel odometry every ODOM_PERIOD_MS and the YDLIDAR X2's raw bytes to that
+# host, and drives at the velocity the host commands. Unlike ruby/square it never moves on its
+# own: with no command for CMD_TIMEOUT_MS it stops. The BOOT button is an emergency stop; press it again to release.
 #
 # Everything runs in one 10 ms loop: the wheel control, the UDP packets and the X2's bytes.
 #
 #   cp config.example.rb config.rb   # and set WIFI_SSID and WIFI_PASSWORD in it
 #   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
 require "network"
-require_relative "rover_config"
+require "rover"
+require "rover/link"
+require "rover/lidar"
 require_relative "bridge_config"
 require_relative "config"
-require_relative "drive"
-require_relative "button"
-require_relative "link"
-require_relative "lidar"
 
 DT = CONTROL_PERIOD_MS / 1000.0
 
@@ -47,7 +45,7 @@ drive = Drive.new
 drive.stop
 button = Button.new
 join_wifi
-link = Link.new(UDP_PORT)
+link = Link.new(UDP_PORT, CMD_TIMEOUT_MS)
 puts "Listening on UDP port #{UDP_PORT}"
 lidar = Lidar.new
 
@@ -115,7 +113,7 @@ loop do
   lidar_ticks += 1
   if lidar.pending >= LIDAR_CHUNK || (lidar_ticks >= LIDAR_FLUSH_MS / CONTROL_PERIOD_MS && lidar.pending > 0)
     lidar_ticks = 0
-    link.send_lidar(t_ms, lidar.take) while lidar.pending > 0
+    link.send_lidar(t_ms, lidar.take(LIDAR_CHUNK)) while lidar.pending > 0
   end
 
   if t - last_log >= 10.0

@@ -5,7 +5,7 @@ require_relative "int_slam"
 require_relative "x2_parser"
 require_relative "navigator"
 
-# Everything the slam VM does, as host/ruby-slam's Session, Slam and
+# Everything the slam VM does, as host/slam's Session, Slam and
 # Navigator do it on the PC: parse the X2's bytes into rotations, run SLAM on
 # each with the odometry interpolated to the middle of the rotation, and
 # shuttle between the start and the goal. It is plain Ruby with no Task in

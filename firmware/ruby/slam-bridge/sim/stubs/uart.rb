@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative "sim_world"
-require_relative "../../../../host/ruby-slam/lib/rover_slam"
+require "sim_world"
+require_relative "../../../../../host/slam/lib/rover_slam"
 
-# espinel's UART, as the YDLIDAR X2 on it: host/ruby-slam's SimRover, kept at SimWorld's true
+# espinel's UART, as the YDLIDAR X2 on it: host/slam's SimRover, kept at SimWorld's true
 # pose, scans its sample room and its X2 bytes come out here as time passes
 class UART
   NONE = 0

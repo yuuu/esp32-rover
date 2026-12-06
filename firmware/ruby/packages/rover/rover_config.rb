@@ -1,5 +1,5 @@
 # Hardware of the rover, the Ruby twin of
-# firmware/components/rover/include/rover_config.h: keep the two the same.
+# firmware/c/components/rover/include/rover_config.h: keep the two the same.
 
 # ================================================================ Pins
 # Wiring of pcb/main (XIAO ESP32-S3 Dn -> GPIO).
@@ -19,7 +19,7 @@ PIN_LIDAR_RX = 44    # D7 <- J5 pin2 (LiDAR Tx)
 PIN_LIDAR_MCTR = 9   # D10 -> J5 pin5 (M_CTR; left as an input, the X2's default speed)
 
 # ================================================================ Left/right mapping and direction
-# Check these with CHECK_MODE = true in square_config.rb. The values below are verified on the robot
+# Check these with CHECK_MODE = true in square/square_config.rb. The values below are verified on the robot
 LEFT_IS_A = false     # true: left is motor A (J1) / encoder A (J2), false: left is B (J3/J4)
 MOTOR_L_INVERT = true # true if a positive duty turns the wheel backward
 MOTOR_R_INVERT = false # The motors face each other, so one side is reversed

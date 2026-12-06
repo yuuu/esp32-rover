@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# host/ruby-slam's GridMap and ScanMatcher with Integers wherever it counts:
+# host/slam's GridMap and ScanMatcher with Integers wherever it counts:
 # the ESP32-S3 computes a double in software (a Float add is about 150
 # cycles, an Integer one a few), so every per-point step here is Integer.
 #
@@ -180,7 +180,7 @@ module IntSlam
     end
   end
 
-  # Correlative scan matching as host/ruby-slam's ScanMatcher: a brute-force
+  # Correlative scan matching as host/slam's ScanMatcher: a brute-force
   # search over whole cells and angle steps, then a hill climb on the
   # interpolated likelihood
   class Matcher

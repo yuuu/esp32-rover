@@ -1,5 +1,5 @@
 # Driving parameters of the square run, the same as
-# firmware/c-square/main/square_config.h.
+# firmware/c/square/main/square_config.h.
 
 # When true, the rover does not drive; it turns each wheel briefly and prints the encoder counts
 CHECK_MODE = false

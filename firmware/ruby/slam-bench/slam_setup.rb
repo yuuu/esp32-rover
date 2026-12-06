@@ -36,7 +36,7 @@ module SlamSetup
     IntSlam::Scan.new(xs, ys, guess)
   end
 
-  # The map of the room in IntSlam's Integers, at host/ruby-slam's full size
+  # The map of the room in IntSlam's Integers, at host/slam's full size
   # (16 m at 3 cm), which as bytes fits
   def self.build_int_map(size_m = 16.0)
     map = IntSlam::Map.new(res_mm: 30, size_m: size_m)

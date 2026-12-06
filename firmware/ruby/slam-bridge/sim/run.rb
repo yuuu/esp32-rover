@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
-# Runs ../main.rb in CRuby against a simulated rover (stubs/), in real time: the espinel packages
-# are stand-ins that drive and count simulated wheels (ruby-square's), the X2 on the UART sees
-# host/ruby-slam's sample room from the simulated pose, and the UDP socket is CRuby's. Point
-# bin/slam_bridge at it to try the whole loop without the board:
+# Runs ../main.rb in CRuby against a simulated rover, in real time: the espinel packages are
+# stand-ins that drive and count simulated wheels (../../sim/stubs/, as for ruby/square), the X2
+# on the UART (stubs/) sees host/slam's sample room from the simulated pose, and the UDP socket is
+# CRuby's. Point the host's bin/rover drive at it to try the whole loop without the board:
 #
-#   ruby firmware/ruby-slam-bridge/sim/run.rb &
-#   cd host/ruby-slam && bin/slam_bridge 127.0.0.1
-$LOAD_PATH.unshift File.join(__dir__, "stubs")
+#   ruby firmware/ruby/slam-bridge/sim/run.rb &
+#   cd host/slam && bin/rover drive 127.0.0.1
+
 # the real sleep, before sim_world replaces it with one that only advances the simulated clock
 module Kernel
   alias real_sleep_for_sim sleep
 end
-require "sim_world"
+require_relative "../../sim/setup"
+$LOAD_PATH.unshift File.join(__dir__, "stubs")
 
 # sleep waits for real, and the simulated rover keeps up
 module Kernel

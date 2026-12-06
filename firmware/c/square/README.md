@@ -1,4 +1,4 @@
-# c-square
+# c/square
 
 Drives a square with 50 cm sides using wheel odometry only.
 
@@ -17,4 +17,4 @@ Behavior:
 > can spin the motors, so lift the rover before flashing.
 
 The driving parameters are in `main/square_config.h`; the hardware is in
-`../components/rover/include/rover_config.h`. Build it as in [../README.md](../README.md).
+`../components/rover/include/rover_config.h`. Build it as in [../../README.md](../../README.md).

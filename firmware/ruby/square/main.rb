@@ -1,5 +1,5 @@
 # Drives a square with side SQUARE_SIDE_M using only encoder odometry: the Ruby version of
-# firmware/c-square, run by espinel (https://github.com/yuuu/espinel).
+# firmware/c/square, run by espinel (https://github.com/yuuu/espinel).
 #
 # Starts AUTO_START_MS after power-on. Pressing the BOOT button while driving stops the rover;
 # pressing it again restarts from there. Stops after SQUARE_LAPS laps (0 runs until stopped).
@@ -10,10 +10,8 @@
 # corrected on the next side.
 #
 #   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
-require_relative "rover_config"
+require "rover"
 require_relative "square_config"
-require_relative "drive"
-require_relative "button"
 
 DT = CONTROL_PERIOD_MS / 1000.0
 TURN_SIGN = SQUARE_TURN_LEFT ? 1.0 : -1.0
@@ -42,7 +40,7 @@ def pose_text(odom)
   format("x=%.3f y=%.3f theta=%.1f deg", odom.x, odom.y, deg(odom.theta))
 end
 
-# Turn each wheel briefly and print how the count changes (for checking directions in rover_config.rb)
+# Turn each wheel briefly and print how the count changes (for checking directions in the rover package's rover_config.rb)
 def check_wheels(drive)
   names = ["left", "right"]
   2.times do |w|

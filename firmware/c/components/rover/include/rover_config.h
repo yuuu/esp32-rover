@@ -24,7 +24,7 @@
 #define PIN_LIDAR_MCTR GPIO_NUM_9    // D10 -> J5 pin5 (M_CTR; left as an input, the X2's default speed)
 
 // ================================================================ Left/right mapping and direction
-// Check these with rover_check_wheels() (c-square built with ROVER_CHECK_MODE=1).
+// Check these with rover_check_wheels() (c/square built with ROVER_CHECK_MODE=1).
 // The values below are verified on the robot
 #define LEFT_IS_A 0        // 1: left is motor A (J1) / encoder A (J2), 0: left is B (J3/J4)
 #define MOTOR_L_INVERT 1   // 1 if a positive duty turns the wheel backward
