@@ -23,6 +23,7 @@ class Brain
   attr_reader :map #: IntSlam::Map
   attr_reader :v, :w #: Float
   attr_reader :last_step_ms #: Float
+  attr_reader :max_step_ms, :max_nav_ms #: Float
 
   #: (IntSlam::FPose) -> void
   def initialize(goal)
@@ -50,6 +51,8 @@ class Brain
     @v = 0.0
     @w = 0.0
     @last_step_ms = 0.0
+    @max_step_ms = 0.0
+    @max_nav_ms = 0.0
   end
 
   # The odometry at t_ms and the X2's bytes since the last call. running:
@@ -71,6 +74,7 @@ class Brain
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @slam.process(rot.xs, rot.ys, odom_at(mid))
       @last_step_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
+      @max_step_ms = @last_step_ms if @last_step_ms > @max_step_ms
       @xs = rot.xs
       @ys = rot.ys
     end
@@ -83,7 +87,10 @@ class Brain
 
     @next_command = t_ms + COMMAND_PERIOD_MS
     if @running && @slam.started?
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @nav.update(pose_now, @xs, @ys, @map, t_ms / 1000.0)
+      ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
+      @max_nav_ms = ms if ms > @max_nav_ms
       @v = @nav.v
       @w = @nav.w
     else
@@ -99,10 +106,15 @@ class Brain
     @slam.started? ? @slam.current(@odom) : @odom
   end
 
+  # The state, with the longest SLAM step and navigator update since the last call
   def status
-    format("pose %s  match %.2f%s  scans %d (%d by odometry)  step %.0f ms  X2 %d packets, %d bad  nav %s",
-           pose_now.to_s, @slam.score, @slam.matched ? "" : " (odometry)", @slam.scans, @slam.rejected,
-           @last_step_ms, @parser.packets, @parser.errors, @nav.status)
+    s = format("pose %s  match %.2f%s  scans %d (%d by odometry)  step %.0f ms (at most %.0f)  " \
+               "nav %.0f ms at most  X2 %d packets, %d bad  nav %s",
+               pose_now.to_s, @slam.score, @slam.matched ? "" : " (odometry)", @slam.scans, @slam.rejected,
+               @last_step_ms, @max_step_ms, @max_nav_ms, @parser.packets, @parser.errors, @nav.status)
+    @max_step_ms = 0.0
+    @max_nav_ms = 0.0
+    s
   end
 
   private

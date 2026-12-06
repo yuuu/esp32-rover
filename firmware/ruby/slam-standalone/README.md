@@ -6,6 +6,14 @@ SLAM, path planner and navigator run on the XIAO ESP32-S3 itself, in Ruby on
 [`ruby/slam-bench`](../slam-bench/).
 
 ## Use
+The host reaches the rover over Wi-Fi in one of two ways, set by `WIFI_MODE` in `config.rb`:
+
+- `:ap` (the default): the rover is an access point of its own. Join `AP_SSID` from the host
+  (with `AP_PASSWORD`), and the rover is at `192.168.4.1`. No router is needed, so it works
+  anywhere; the host is off its usual network while it is joined.
+- `:sta`: the rover joins your network (`WIFI_SSID`, `WIFI_PASSWORD`), and its address comes
+  from the router (it prints it at boot).
+
 1. **Teach** (Wi-Fi, with the host). With no route stored the rover boots as the SLAM bridge of
    [`ruby/slam-bridge`](../slam-bridge/): run `bin/rover drive <rover address>` on the host
    with the rover on the start point (or press `h` there), drive it to the goal, and press `g`.
@@ -23,16 +31,19 @@ The map is built anew on every run, from the start point: the rover finds the go
 it starts where and how it was taught. Put it back the same way each time.
 
 ### From the host
-Standalone, the rover still joins the Wi-Fi network at boot (trying for 8 s, within the 10 s
-before it starts; BOOT is read only after that) and listens on the same UDP port, for these only. In `host/slam`:
+Standalone, the rover still brings Wi-Fi up at boot and listens on the same UDP port, for these
+only. With `:ap` the access point is up at once, and stays up: the host can join it at any
+time. With `:sta` it tries to join the network for 8 s, within the 10 s before it starts (BOOT
+is read only after that). In `host/slam`:
 
 ```sh
-bin/rover status 192.168.1.50         # teaching or standalone, route stored, shuttling
-bin/rover teach 192.168.1.50          # forget the route and restart into teaching
+bin/rover status 192.168.4.1          # teaching or standalone, route stored, shuttling
+bin/rover teach 192.168.4.1           # forget the route and restart into teaching
 ```
 
-In `bin/rover drive`, `X` forgets the route. If the rover did not find the network at boot,
-or loses it later (it does not join again), only BOOT and the reset button control it.
+(With `:sta`, the address the rover printed in place of `192.168.4.1`.) In `bin/rover drive`,
+`X` forgets the route. With `:sta`, if the rover did not find the network at boot, or loses it
+later (it does not join again), only BOOT and the reset button control it.
 
 ## How it runs
 ```
@@ -60,7 +71,7 @@ algorithms are host/slam's, with every per-point step in Integers and typed with
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `standalone_config.rb` | the parameters |
 | `spin.toml` | the project, with the [`rover`](../packages/rover/) package (below) |
-| `config.example.rb` | the Wi-Fi network for teaching: copy it to `config.rb` (ignored by git) |
+| `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
 
 From the rover package it takes `require "rover"` (the hardware, wheels and BOOT button),
@@ -70,6 +81,7 @@ ruby/slam-bridge's).
 
 ## Building
 It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages, `Machine.reset`,
+`Network::WiFi::AccessPoint`,
 and `spin.toml`'s path dependencies on Spinel's `-I`), with its image built from the Spinel commit
 its `.spinel-version` names (`rake image` after checking that commit out: an image from an older
 Spinel fails to build it), and in the espinel checkout's `sdkconfig` (generated, not in git):
@@ -98,7 +110,7 @@ Wi-Fi then keeps 38 KB of internal RAM free (it prints it every 30 s), and the S
 `build/partitions-8mb.csv` (only that checkout is mounted for every build).
 
 ```sh
-cp config.example.rb config.rb   # set WIFI_SSID and WIFI_PASSWORD in it
+cp config.example.rb config.rb   # set AP_SSID and AP_PASSWORD (or WIFI_MODE = :sta and WIFI_SSID, WIFI_PASSWORD)
 
 cd path/to/espinel
 cp path/to/esp32-rover/firmware/ruby/slam-standalone/partitions.csv build/partitions-8mb.csv

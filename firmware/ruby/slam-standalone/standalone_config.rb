@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Parameters of the standalone SLAM rover. The hardware is in
-# rover_config.rb; the Wi-Fi network (for teaching) in config.rb.
+# rover_config.rb; the Wi-Fi settings (the access point or the network) in config.rb.
 
 # ---------------------------------------------------------------- teaching (Wi-Fi, as ruby/slam-bridge)
 UDP_PORT = 5600            # the port the rover listens on
@@ -21,7 +21,7 @@ SENSE_PERIOD_MS = 20       # odometry and the X2's bytes to the slam VM at 50 Hz
 COMMAND_PERIOD_MS = 100    # the slam VM's commands at 10 Hz
 SLAM_CORE = 1              # the slam VM's core; main runs on the other
 LONG_PRESS_S = 3.0         # holding BOOT this long forgets the route (back to teaching)
-WIFI_WAIT_S = 8            # standalone: how long to try Wi-Fi at boot (within START_DELAY_S)
+WIFI_WAIT_S = 8            # standalone, WIFI_MODE :sta: how long to try joining at boot (within START_DELAY_S)
 STATE_PERIOD_MS = 200      # standalone: ODOM packets (the state in their flags) to the host
 MEMORY_PERIOD_MS = 30_000   # standalone: print the internal RAM left this often
 START_DELAY_S = 10.0       # standalone: start shuttling this long after boot (BOOT before it: stay)
