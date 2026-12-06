@@ -16,8 +16,8 @@ ahead of time with Spinel into an ESP-IDF firmware.
 > ⚠️ Like `c-square`, the rover starts driving 3 s after reset. Lift it before flashing.
 
 ## Building
-The encoders need espinel's `pulse_counter` package (the PCNT peripheral). Until it is merged,
-use the espinel branch that adds it (`pcnt-encoder`).
+The encoders need espinel's `pulse_counter` package (the PCNT peripheral), in espinel's main. Build
+espinel's image with the Spinel commit its `.spinel-version` names.
 
 ```sh
 cd path/to/espinel

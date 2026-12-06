@@ -65,9 +65,10 @@ algorithms are host/ruby-slam's, with every per-point step in Integers and typed
 | `partitions.csv` | 8 MB flash with a 4 MB app |
 
 ## Building
-It needs espinel's `task` package (branch `task-redesign`), its `preferences` package and
-`Machine.reset` (branch `nvs-package`, on top of it: yuuu/espinel#43), and in the espinel checkout's `sdkconfig`
-(generated, not in git):
+It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages and
+`Machine.reset`), with its image built from the Spinel commit its `.spinel-version` names (`rake
+image` after checking that commit out: an image from an older Spinel fails to build it), and in the
+espinel checkout's `sdkconfig` (generated, not in git):
 
 ```
 CONFIG_SPIRAM=y

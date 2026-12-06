@@ -33,8 +33,7 @@ ruby-square's: keep them the same.
   some tens of ms to the commands and odometry.
 
 ## Building
-The encoders need espinel's `pulse_counter` package; until it is merged, use the espinel branch
-that adds it (`pcnt-encoder`), as for ruby-square.
+The encoders need espinel's `pulse_counter` package, in espinel's main, as for ruby-square.
 
 ```sh
 cp config.example.rb config.rb   # set WIFI_SSID and WIFI_PASSWORD in it

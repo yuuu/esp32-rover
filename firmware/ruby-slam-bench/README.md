@@ -46,7 +46,8 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="build/partitions-8mb.csv"
 
 The middle three are for speed only: the run works without them (the host's matcher ran 1.5
 times slower), but the results below were taken with them. Then copy `partitions.csv` to
-`build/partitions-8mb.csv` there (only the espinel checkout is mounted for every build). The task package comes from espinel's `task-redesign` branch (PR #39).
+`build/partitions-8mb.csv` there (only the espinel checkout is mounted for every build). The task package is in espinel's main (the results below were taken on its `task-redesign`
+branch, before it was merged).
 
 ```sh
 cd path/to/espinel
