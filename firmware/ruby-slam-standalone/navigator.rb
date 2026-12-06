@@ -101,7 +101,8 @@ class Navigator
       return
     end
 
-    replan(pose, target, xs, ys, map, now) if !@has_path || now >= @next_plan
+    # a new leg plans at once; without a path, again only after RETRY_S
+    replan(pose, target, xs, ys, map, now) if @state == PLANNING || now >= @next_plan
     return unless @has_path
 
     v, w = follow(pose, to_target)

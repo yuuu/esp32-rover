@@ -106,7 +106,8 @@ module RoverSlam
         return [0.0, 0.0]
       end
 
-      replan(pose, points, map, now) if @path.nil? || now >= @next_plan
+      # a new leg plans at once; without a path, again only after RETRY_S
+      replan(pose, points, map, now) if @state == :planning || now >= @next_plan
       return [0.0, 0.0] if @path.nil?
 
       v, w = follow(pose, to_target)
