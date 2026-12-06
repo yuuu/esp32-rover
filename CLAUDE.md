@@ -6,10 +6,11 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 - `cad/frame.py` — the **single source** of the frame. `cad/frame.FCStd` and every STL under `cad/stl/` are generated from it; never edit them directly.
 - `cad/test_fit.py` — cuts small test-fit pieces out of the frame into `cad/stl/test/`. Regenerate it whenever `frame.py` changes.
 - `pcb/` — main board (schematic and PCB).
-- `firmware/<language>-<purpose>/` — firmware projects (`c-square`, `ruby-square`, `c-slam-bridge`, `ruby-slam-bridge`, `ruby-slam-standalone`, ...; see `firmware/README.md`). Name new ones the same way.
-- `firmware/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`; `firmware/ruby-square/rover_config.rb` mirrors it for Ruby, and `ruby-slam-bridge` and `ruby-slam-standalone` keep copies of ruby-square's rover files.
-- `host/ruby-slam/` — host-side SLAM in plain Ruby, with a simulated rover (`bin/simulate`, `bin/fake_rover`). Its packets mirror `firmware/c-slam-bridge/main/protocol.h` (and `ruby-slam-bridge/link.rb`, `ruby-slam-standalone/link.rb`).
-- `firmware/ruby-slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby-slam-bench/` for why). `ruby firmware/ruby-slam-standalone/sim/run.rb` tries it against the simulated rover.
+- `firmware/<language>/<purpose>/` — firmware projects: `c/` (ESP-IDF: `square`, `slam-bridge`) and `ruby/` (espinel: `square`, `slam-bridge`, `slam-standalone`, `slam-bench`); see `firmware/README.md`. Put new ones under the language directory, with no language prefix in the name.
+- `firmware/c/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`.
+- `firmware/ruby/packages/rover/` — spin package shared by the Ruby projects (motor, encoder, odometry, drive, button, and `rover/lidar`, `rover/link`); its `rover_config.rb` mirrors `rover_config.h`. Projects pull it in through a path dependency in their own `spin.toml` (espinel reads it at build time). `firmware/ruby/sim/` holds the CRuby stubs the projects' `sim/run.rb` share.
+- `host/slam/` — host-side SLAM in plain Ruby, with a simulated rover. `bin/rover` is its one command (`drive`, `status`, `teach`, `simulate`, `fake`). Its packets mirror `firmware/c/slam-bridge/main/protocol.h` (and `firmware/ruby/packages/rover/link.rb`).
+- `firmware/ruby/slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby/slam-bench/` for why). `ruby firmware/ruby/slam-standalone/sim/run.rb` tries it against the simulated rover.
 
 ## Commands
 ```sh
@@ -17,20 +18,20 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 freecadcmd cad/frame.py
 freecadcmd cad/test_fit.py
 
-# Build a C firmware project (ESP-IDF v5.5 in Docker; mount firmware/ so ../components is reachable)
-cd firmware && docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/firmware -w /firmware/c-square espressif/idf:v5.5.4 idf.py build
+# Build a C firmware project (ESP-IDF v5.5 in Docker; mount firmware/c/ so ../components is reachable)
+cd firmware/c && docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/firmware -w /firmware/square espressif/idf:v5.5.4 idf.py build
 
-# Wheel/encoder direction check build of c-square (kept separate from build/)
+# Wheel/encoder direction check build of c/square (kept separate from build/)
 idf.py -B build_check -DCMAKE_C_FLAGS=-DROVER_CHECK_MODE=1 build
 
 # Build a Ruby firmware project: from an espinel checkout (needs its pulse_counter package)
-bundle exec rake build PROJECT=<path>/firmware/ruby-square
+bundle exec rake build PROJECT=<path>/firmware/ruby/square
 
 # Host SLAM: tests, and the whole pipeline in simulation
-cd host/ruby-slam && rake test && bin/simulate
+cd host/slam && rake test && bin/rover simulate
 ```
 - Flash with esptool on the host using the command printed at the end of `idf.py build`.
-- `c-square` and `ruby-square` start driving right after reset, and USB power alone can spin the motors. Lift the rover before flashing.
+- `c/square` and `ruby/square` start driving right after reset, and USB power alone can spin the motors. Lift the rover before flashing.
 
 ## Conventions
 ### CAD (`cad/frame.py`)
@@ -41,7 +42,7 @@ cd host/ruby-slam && rake test && bin/simulate
 - Keep the bottom of the base flat so it prints without supports.
 
 ### Firmware (`firmware/`)
-- Keep hardware-specific values in `rover_config.h` (and the same in `ruby-square/rover_config.rb`). Leave the shared modules (`motor`, `encoder`, `odometry`, `drive`) generic, and keep a project's own parameters in that project.
+- Keep hardware-specific values in `rover_config.h` (and the same in `ruby/packages/rover/rover_config.rb`). Leave the shared modules (`motor`, `encoder`, `odometry`, `drive`) generic, and keep a project's own parameters in that project.
 - After changing the wiring, flash with `ROVER_CHECK_MODE=1` and confirm `LEFT_IS_A` and the `*_INVERT` flags before running.
 
 ### KiCad (`pcb/`)

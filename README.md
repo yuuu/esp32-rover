@@ -36,12 +36,18 @@ cad/
   stl/test/       Test-fit pieces (generated, not tracked)
 pcb/              Main board (KiCad): 60×60 mm, M3 holes on a 50 mm pitch
 firmware/         Firmware projects, one directory each (see firmware/README.md)
-  components/rover/  Rover hardware shared by the C projects (rover_config.h: pins, dimensions, gains)
-  c-square/       C (ESP-IDF): drives a square by wheel odometry
-  ruby-square/    Ruby (espinel): the same square run
-  c-slam-bridge/  C (ESP-IDF): Wi-Fi bridge that streams odometry and LiDAR data to a SLAM host
+  c/              C on ESP-IDF
+    components/rover/  Rover hardware shared by the C projects (rover_config.h: pins, dimensions, gains)
+    square/         Drives a square by wheel odometry
+    slam-bridge/    Wi-Fi bridge that streams odometry and LiDAR data to a SLAM host
+  ruby/           Ruby on espinel
+    packages/rover/ Rover hardware shared by the Ruby projects (a spin package)
+    square/         The same square run
+    slam-bridge/    The same SLAM bridge
+    slam-standalone/  SLAM and navigation on the rover itself
+    slam-bench/     Measures whether the SLAM fits on the rover
 host/
-  ruby-slam/      Host-side SLAM in plain Ruby, with a simulator to try it without the hardware
+  slam/           Host-side SLAM in plain Ruby, with a simulator to try it without the hardware
 ```
 
 ## Building the frame
@@ -55,28 +61,30 @@ freecadcmd cad/test_fit.py   # writes cad/stl/test/*.stl
 All dimensions are constants at the top of `cad/frame.py`. The base bottom is flat, so it prints without supports. The wheels need supports for the outer rim.
 
 ## Firmware
-Each directory under `firmware/` is a project of its own, named `<language>-<purpose>`. See [firmware/README.md](firmware/README.md) for the list and how to build each one.
+Firmware projects live under `firmware/<language>/<purpose>/`: `c/` for C on ESP-IDF, `ruby/` for Ruby compiled ahead of time by [espinel](https://github.com/yuuu/espinel). See [firmware/README.md](firmware/README.md) for the list and how to build each one.
 
 | Project | |
 |---|---|
-| [`c-square`](firmware/c-square/) | Drives a 50 cm square by wheel odometry (feedforward + PI wheel speed control at 100 Hz, trapezoidal profiles) |
-| [`ruby-square`](firmware/ruby-square/) | The same square run written in Ruby, compiled ahead of time by [espinel](https://github.com/yuuu/espinel) |
-| [`c-slam-bridge`](firmware/c-slam-bridge/) | Joins Wi-Fi, streams odometry and the raw LiDAR bytes over UDP, and drives at the velocity the host commands |
+| [`c/square`](firmware/c/square/) | Drives a 50 cm square by wheel odometry (feedforward + PI wheel speed control at 100 Hz, trapezoidal profiles) |
+| [`ruby/square`](firmware/ruby/square/) | The same square run written in Ruby |
+| [`c/slam-bridge`](firmware/c/slam-bridge/) | Joins Wi-Fi, streams odometry and the raw LiDAR bytes over UDP, and drives at the velocity the host commands |
+| [`ruby/slam-bridge`](firmware/ruby/slam-bridge/) | The same SLAM bridge in Ruby |
+| [`ruby/slam-standalone`](firmware/ruby/slam-standalone/) | Runs the SLAM and shuttles between two points on the rover itself, without a PC |
 
-> ⚠️ `c-square` and `ruby-square` start driving right after reset, including right after flashing. USB power alone can spin the motors, so lift the rover before flashing.
+> ⚠️ `c/square` and `ruby/square` start driving right after reset, including right after flashing. USB power alone can spin the motors, so lift the rover before flashing.
 
 ## SLAM (host side)
-[`host/ruby-slam`](host/ruby-slam/) is a small scan-matching SLAM in plain Ruby (no gems). It talks to `c-slam-bridge`, and it comes with a simulated rover and room, so the whole pipeline can be tried before the LiDAR is mounted:
+[`host/slam`](host/slam/) is a small scan-matching SLAM in plain Ruby (no gems). It talks to the SLAM bridge firmware, and it comes with a simulated rover and room, so the whole pipeline can be tried before the LiDAR is mounted:
 
 ```sh
-cd host/ruby-slam
-bin/simulate                         # offline: writes out/map.png and compares SLAM with the ground truth
-bin/fake_rover &                     # a stand-in for the rover on UDP
-bin/slam_bridge 127.0.0.1 --auto     # the same program you point at the real rover
+cd host/slam
+bin/rover simulate                   # offline: writes out/map.png and compares SLAM with the ground truth
+bin/rover fake &                     # a stand-in for the rover on UDP
+bin/rover drive 127.0.0.1 --auto     # the same program you point at the real rover
 ```
 
 ## Roadmap
-- Run `c-slam-bridge` and `host/ruby-slam` with the LiDAR mounted; check the X2's angle offset
+- Run the SLAM bridge and `host/slam` with the LiDAR mounted; check the X2's angle offset
 - Loop closure for the SLAM
 - Tune the wheel speed controller
 - Add a power switch, and replace the L7805 with a switching regulator
