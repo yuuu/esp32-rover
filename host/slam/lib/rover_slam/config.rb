@@ -2,7 +2,7 @@
 
 module RoverSlam
   # The rover as the host sees it. Dimensions follow cad/frame.py and
-  # firmware/components/rover/include/rover_config.h.
+  # firmware/c/components/rover/include/rover_config.h.
   module Config
     TRACK_WIDTH_M = 0.092
     # The round deck (cad/frame.py BODY_D = 130); the wheels stay inside it
@@ -17,7 +17,7 @@ module RoverSlam
     LIDAR_MIN_M = 0.12
     LIDAR_MAX_M = 6.0
 
-    # The limits the firmware applies (firmware/c-slam-bridge/main/bridge_config.h)
+    # The limits the firmware applies (firmware/c/slam-bridge/main/bridge_config.h)
     MAX_SPEED = 0.30
     MAX_TURN_RATE = 2.5
   end

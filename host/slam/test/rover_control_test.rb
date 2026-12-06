@@ -2,7 +2,7 @@
 
 require_relative "test_helper"
 
-# RoverControl against a stand-in for ruby-slam-standalone's link: it
+# RoverControl against a stand-in for slam-standalone's link: it
 # answers every packet with an ODOM carrying its flags, drops the first
 # FORGET as UDP may, and goes quiet for a while on REBOOT.
 class RoverControlTest < Minitest::Test

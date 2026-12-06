@@ -2,9 +2,10 @@
 
 module RoverSlam
   # UDP packets between the rover and the host. The other side is
-  # firmware/c-slam-bridge/main/protocol.h: keep the two the same. The
-  # packets and flags marked ruby-slam-standalone are only in
-  # firmware/ruby-slam-standalone/link.rb; the bridges ignore them.
+  # firmware/c/slam-bridge/main/protocol.h: keep the two the same. The
+  # packets and flags marked slam-standalone are only in
+  # firmware/ruby/packages/rover/link.rb, for firmware/ruby/slam-standalone;
+  # the bridges ignore them.
   # Little-endian, packed: a header of magic 'R', type, seq (u16) and t_ms
   # (u32), then the payload.
   module Protocol
@@ -13,8 +14,8 @@ module RoverSlam
     ODOM = "O".ord  # rover -> host: x, y, theta, v, w (float32), flags (u8)
     LIDAR = "L".ord # rover -> host: raw YDLIDAR X2 bytes
     ROUTE = "P".ord # host -> rover: the goal seen from the start, x, y, theta (float32),
-                    # for firmware/ruby-slam-standalone to store and run without the host
-    # host -> rover, no payload, for ruby-slam-standalone (bin/rover_ctl):
+                    # for firmware/ruby/slam-standalone to store and run without the host
+    # host -> rover, no payload, for slam-standalone (bin/rover status/teach):
     PING = "Q".ord   # asks for the ODOM stream, whose flags tell the rover's state
     FORGET = "F".ord # forget the stored route
     REBOOT = "B".ord # restart: to teaching with no route, standalone with one
@@ -24,9 +25,9 @@ module RoverSlam
 
     FLAG_STOPPED = 0x01
     FLAG_ESTOP = 0x02
-    FLAG_ROUTE = 0x04      # ruby-slam-standalone: a route is stored
-    FLAG_STANDALONE = 0x08 # ruby-slam-standalone: running standalone, not teaching
-    FLAG_RUNNING = 0x10    # ruby-slam-standalone: shuttling
+    FLAG_ROUTE = 0x04      # slam-standalone: a route is stored
+    FLAG_STANDALONE = 0x08 # slam-standalone: running standalone, not teaching
+    FLAG_RUNNING = 0x10    # slam-standalone: shuttling
 
     Odom = Struct.new(:t_ms, :x, :y, :theta, :v, :w, :flags, keyword_init: true)
     Lidar = Struct.new(:t_ms, :bytes, keyword_init: true)

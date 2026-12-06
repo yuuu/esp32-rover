@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The host side of the rover: drive and map it, manage the standalone
+# firmware, or try it all in simulation. bin/rover help lists the commands;
+# lib/rover_slam/cli/ has them.
+require_relative "../lib/rover_slam/cli"
+
+RoverSlam::CLI.run(ARGV)

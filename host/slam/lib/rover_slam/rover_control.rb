@@ -3,10 +3,10 @@
 require "socket"
 
 module RoverSlam
-  # Asks firmware/ruby-slam-standalone, over UDP, for its state, to forget
+  # Asks firmware/ruby/slam-standalone, over UDP, for its state, to forget
   # its route and to restart, and waits until the rover shows it did (UDP may
-  # lose a packet, so each is sent again until then). bin/rover_ctl is its
-  # command line.
+  # lose a packet, so each is sent again until then). bin/rover status and
+  # bin/rover teach are its command line.
   #
   #   ctl = RoverControl.new("192.168.1.50")
   #   ctl.state          # => a Protocol::Odom (its flags), or nil when nothing answers
