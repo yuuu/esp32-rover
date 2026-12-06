@@ -120,6 +120,28 @@ BASE_LIGHTEN = [
     (-21.5, 13.0, 15.0, 17.0, 4.0),    # under the battery (front)
     (-44.5, 21.0, 17.0, 8.0, 3.0),     # under the battery (rear corner)
 ]
+# Basket for a small payload box (separate part, no screws). C-clips snap onto the two front
+# mid -> top deck posts; the decks above and below keep them from sliding up or down. Mounted at
+# the front because the battery already puts the center of gravity behind the axle (the posts
+# are symmetric, so it also fits on the rear posts turned around)
+CLIP_CLR = 0.3          # bore clearance on the post (diameter)
+CLIP_WALL = 2.2
+CLIP_OPEN = 7.0         # mouth width; on the 8 dia post each tip springs 0.5
+CLIP_LEAD = 1.0         # lead-in chamfer at the mouth
+CLIP_Z0 = MID_Z + PLATE_T + POST_FLARE + 0.5   # above the post flare
+CLIP_Z1 = TOP_Z - 0.3                          # just under the top deck
+CLIP_ARM_W = 4.0
+BASKET_X0 = BODY_D / 2 + 0.5            # rear face of the basket (just in front of the deck edge)
+BASKET_WALL, BASKET_FLOOR_T = 2.0, 2.0
+BASKET_OUT_W = 2 * (WHEEL_Y + WHEEL_W / 2)   # no wider than the tires (=100)
+BASKET_IN_L = 70.0      # inside length (X). Longer moves the load further out (see LOAD_MASS_MAX)
+BASKET_Z0 = 30.0        # floor bottom (ground clearance of the overhang)
+BASKET_WALL_H = 30.0    # wall height above the floor
+BASKET_CORNER_R = 4.0
+LOAD_LASER_CLR = 10.0   # the load must stay this far below the scan plane
+# Payload limit: keeps the combined center of gravity within about half of the axle-to-caster
+# distance, so the wheels still carry about half the weight
+LOAD_MASS_MAX = 150     # g
 
 
 def box(lx, ly, lz, cx=0, cy=0, z0=0):
@@ -316,6 +338,51 @@ def make_top():
     return p.removeSplitter()
 
 
+# ================================================================ Payload basket (separate part, front)
+def prism(pts, h):
+    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, h))
+
+
+def clip_shape(px, y, z0, h, open_w=CLIP_OPEN):
+    # C-clip around a post at (px, y), mouth toward -X (pushed on rearward). Returns (solid, cuts)
+    rb = (POST_D + CLIP_CLR) / 2
+    ro = rb + CLIP_WALL
+    o = open_w / 2
+    xt = px - math.sqrt(ro ** 2 - o ** 2)       # outer corner of the tips
+    cuts = [cyl(rb, h + 2, px, y, z0 - 1),
+            box(ro + 1, open_w, h + 2, px - (ro + 1) / 2, y, z0 - 1),
+            prism([V(xt + CLIP_LEAD, y - o, z0 - 1), V(xt + CLIP_LEAD, y + o, z0 - 1),
+                   V(xt - 1, y + o + CLIP_LEAD + 1, z0 - 1), V(xt - 1, y - o - CLIP_LEAD - 1, z0 - 1)],
+                  h + 2)]
+    return cyl(ro, h, px, y, z0), cuts
+
+
+def make_basket():
+    w, wi = BASKET_OUT_W, BASKET_OUT_W - 2 * BASKET_WALL
+    lx = BASKET_IN_L + 2 * BASKET_WALL
+    cx = BASKET_X0 + lx / 2
+    zf = BASKET_Z0 + BASKET_FLOOR_T
+    b = rounded_rect(lx, w, BASKET_CORNER_R, zf + BASKET_WALL_H - BASKET_Z0, cx, 0, BASKET_Z0)
+    cuts = [rounded_rect(BASKET_IN_L, wi, BASKET_CORNER_R - BASKET_WALL, 100, cx, 0, zf)]
+    # Floor lightening (2 x 2)
+    xin = BASKET_X0 + BASKET_WALL
+    for fx in (0.25, 0.75):
+        for sy in (1, -1):
+            cuts.append(rounded_rect(BASKET_IN_L / 2 - 9, wi / 2 - 10, 4.0, BASKET_FLOOR_T + 2,
+                                     xin + fx * BASKET_IN_L, sy * wi / 4, BASKET_Z0 - 1))
+    # Rear wall raised to the clip height, and arms to the clips
+    px, py = MID_POSTS[0]
+    h = CLIP_Z1 - CLIP_Z0
+    adds = [box(BASKET_WALL, 2 * py + CLIP_ARM_W + 6, CLIP_Z1 - BASKET_Z0,
+                BASKET_X0 + BASKET_WALL / 2, 0, BASKET_Z0)]
+    for sy in (1, -1):
+        ring, c = clip_shape(px, sy * py, CLIP_Z0, h)
+        adds += [ring, box(BASKET_X0 + BASKET_WALL - px, CLIP_ARM_W, h,
+                           (px + BASKET_X0 + BASKET_WALL) / 2, sy * py, CLIP_Z0)]
+        cuts += c
+    return b.fuse(adds).cut(cuts).removeSplitter()
+
+
 def d_bore(clr, h, z0):
     # Bore for a D-cut shaft (3 dia, flat 2.5). clr is added to both the diameter and the flat. Flat on +Y
     br = (SHAFT_D + clr) / 2
@@ -386,6 +453,7 @@ def main():
         "Base_Plate": make_base(),
         "Mid_Deck": make_mid(),
         "Top_Deck": make_top(),
+        "Basket": make_basket(),
     }
     wheel = make_wheel()
     printed_assy = dict(printed)
@@ -449,9 +517,19 @@ def main():
             v = ps.common(rs).Volume
             if v > 0.5:
                 print("INTERFERENCE %s x %s : %.1f mm3" % (pn, rn, v))
+    names = list(allp)
+    for i, pn in enumerate(names):
+        for qn in names[i + 1:]:
+            v = allp[pn].common(allp[qn]).Volume
+            if v > 0.5:
+                print("INTERFERENCE %s x %s : %.1f mm3" % (pn, qn, v))
     leg_z = TOP_Z + PLATE_T + LIDAR_PAD_H
     print("TOP_Z=%.1f  laser_z=%.1f  total height=%.1f" % (
         TOP_Z, leg_z + LIDAR_LASER_Z, leg_z + LIDAR_H))
+    load_h = leg_z + LIDAR_LASER_Z - LOAD_LASER_CLR - (BASKET_Z0 + BASKET_FLOOR_T)
+    print("BASKET load: up to %.0f x %.0f x %.0f mm (L x W x H), %d g, front overhang to X=%.1f" % (
+        BASKET_IN_L, BASKET_OUT_W - 2 * BASKET_WALL, load_h, LOAD_MASS_MAX,
+        BASKET_X0 + BASKET_IN_L + 2 * BASKET_WALL))
 
 
 import builtins

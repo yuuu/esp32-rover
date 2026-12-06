@@ -17,6 +17,7 @@ import frame as rf  # noqa: E402
 
 OUT_DIR = os.path.join(rf.OUT_DIR, "stl", "test")
 BORE_TEST_CLRS = (0.35, 0.4, 0.45, 0.5)   # TestFit_Bore clearances (diameter and flat)
+CLIP_TEST_OPENS = (6.6, 7.0, 7.4)         # TestFit_Clip mouth widths
 
 
 def crop(shape, lx, ly, cx, cy, z0, z1):
@@ -63,11 +64,26 @@ def main():
     caster = crop(base, 2 * rf.CASTER_R + 4, 2 * rf.CASTER_R + 4, rf.CASTER_X, 0,
                   z_base, z_base + rf.PLATE_T)
 
+    # 5) Basket clips: short clips with different mouth widths, each with a tab. Slide one between
+    #    the decks onto a front post. The number of dots on the tab = its index in CLIP_TEST_OPENS
+    #    (1 dot = 6.6). Put the one that holds firmly but still goes on by hand into CLIP_OPEN
+    clip_h, tab_l = 8.0, 15.0
+    clip = None
+    for i, ow in enumerate(CLIP_TEST_OPENS):
+        y = i * 20.0
+        ring, c = rf.clip_shape(0, y, 0, clip_h, ow)
+        sh = ring.fuse(rf.box(tab_l, rf.CLIP_ARM_W + 2, clip_h, tab_l / 2, y, 0)).cut(c)
+        for k in range(i + 1):
+            sh = sh.fuse(rf.cyl(0.6, 0.6, 8 + 2.5 * k, y, clip_h))
+        clip = sh if clip is None else clip.fuse(sh)
+    clip = clip.removeSplitter()
+
     os.makedirs(OUT_DIR, exist_ok=True)
     for name, shp in (("TestFit_Motor", motor),
                       ("TestFit_LiDAR", lidar),
                       ("TestFit_Bore", bore),
-                      ("TestFit_Caster", caster)):
+                      ("TestFit_Caster", caster),
+                      ("TestFit_Clip", clip)):
         s = shp.copy()
         bb = s.BoundBox
         s.translate(rf.V(-(bb.XMin + bb.XMax) / 2, -(bb.YMin + bb.YMax) / 2, -bb.ZMin))

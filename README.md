@@ -32,7 +32,7 @@ cad/
   frame.py        Parametric frame (FreeCAD Python). Single source for the model and STLs
   frame.FCStd     Generated assembly model
   test_fit.py     Generates small test-fit pieces
-  stl/            Printable parts (Base_Plate, Mid_Deck, Top_Deck, Wheel_x2, Caster_x2)
+  stl/            Printable parts (Base_Plate, Mid_Deck, Top_Deck, Wheel_x2, Caster_x2, Basket)
   stl/test/       Test-fit pieces (generated, not tracked)
 pcb/              Main board (KiCad): 60×60 mm, M3 holes on a 50 mm pitch
 firmware/         Firmware projects, one directory each (see firmware/README.md)
