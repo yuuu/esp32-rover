@@ -19,19 +19,48 @@ module RoverSlam
     DIAG = Math.sqrt(2)
 
     # radius_m: the rover; margin_m: extra space kept from walls; band_m: the band beyond it;
-    # pad_m: how far past the seen part of the map, the start and the goal the search may go
-    def initialize(radius_m: Config::ROBOT_RADIUS_M + 0.01, margin_m: 0.06, band_m: 0.15, pad_m: 0.5)
+    # near_m: how far past the start and the goal the search goes first; pad_m: how far past
+    # the seen part of the map, the start and the goal it goes when that finds no way
+    def initialize(radius_m: Config::ROBOT_RADIUS_M + 0.01, margin_m: 0.06, band_m: 0.15, near_m: 1.0,
+                   pad_m: 0.5)
       @radius = radius_m
       @margin = margin_m
       @band = band_m
+      @near = near_m
       @pad = pad_m
     end
 
     # A path from start to goal ([x, y] in the world) as [[x, y], ...], or nil.
     # obstacles: more world points to keep away from, such as the latest scan,
     # which the map has not taken in yet while the rover stands still.
+    #
+    # The search keeps to the start and the goal and near_m around them first: the
+    # whole map the LiDAR has seen is several metres across, and the rover's own
+    # planner (firmware/ruby/slam-standalone) cannot search it every few seconds.
+    # Only when there is no way there does it search the whole map.
     def plan(map, start, goal, obstacles: [])
-      grid = window(map, start, goal)
+      near = window(map, start, goal, @near, false)
+      path = plan_in(map, near, start, goal, obstacles)
+      return path if path
+
+      wide = window(map, start, goal, @pad, true)
+      return nil if wide == near
+
+      plan_in(map, wide, start, goal, obstacles)
+    end
+
+    # The clearance [m] from a world point to the nearest wall in the map,
+    # INF when there is none near (for tests and diagnostics)
+    def clearance(map, point, obstacles: [])
+      grid = window(map, point, point, @pad, true)
+      dist = distance_field(map, grid, obstacles)
+      k = grid_index(grid, *map.cell(*point))
+      k && dist[k] * map.resolution
+    end
+
+    private
+
+    def plan_in(map, grid, start, goal, obstacles)
       dist = distance_field(map, grid, obstacles)
       cost = costs(map, grid, dist)
       s = grid_index(grid, *map.cell(*start))
@@ -47,21 +76,12 @@ module RoverSlam
       pts
     end
 
-    # The clearance [m] from a world point to the nearest wall in the map,
-    # INF when there is none near (for tests and diagnostics)
-    def clearance(map, point, obstacles: [])
-      grid = window(map, point, point)
-      dist = distance_field(map, grid, obstacles)
-      k = grid_index(grid, *map.cell(*point))
-      k && dist[k] * map.resolution
-    end
-
-    private
-
-    def window(map, start, goal)
-      pad = (@pad / map.resolution).ceil
+    # The cells around the start and the goal, pad_m past them (and past the seen part of
+    # the map when seen)
+    def window(map, start, goal, pad_m, seen)
+      pad = (pad_m / map.resolution).ceil
       cells = [map.cell(*start), map.cell(*goal)]
-      b = map.known_bounds
+      b = seen && map.known_bounds
       cells += [[b[0], b[1]], [b[2], b[3]]] if b
       i0 = (cells.map(&:first).min - pad).clamp(0, map.size - 1)
       j0 = (cells.map(&:last).min - pad).clamp(0, map.size - 1)

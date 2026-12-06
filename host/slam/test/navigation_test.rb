@@ -45,6 +45,17 @@ class NavigationTest < Minitest::Test
     end
   end
 
+  # A wall 3 m across between the start and the goal: the way around it is farther than
+  # near_m from both, so only the search of the whole map finds it
+  def test_plan_searches_the_whole_map_when_the_way_is_far_around
+    map = GridMap.new
+    wall = (-50..50).map { |k| [0.8, k * 0.03] }
+    2.times { map.insert([0.0, 0.0], wall) }
+    path = Planner.new(near_m: 0.5).plan(map, [0.0, 0.0], [1.6, 0.0])
+    refute_nil path
+    assert_operator path.map(&:last).map(&:abs).max, :>, 1.5
+  end
+
   def test_no_plan_to_a_goal_in_a_wall_or_boxed_in
     map = room_map
     assert_nil Planner.new.plan(map, [0.0, 0.0], [1.25, 0.6])

@@ -25,13 +25,15 @@ class Planner
   attr_reader :path_x, :path_y #: Array[Float]
 
   # radius_mm: the rover's; margin_mm: extra space kept from walls; band_mm:
-  # the band beyond it; pad_mm: how far past the seen part of the map, the
-  # start and the goal the search may go
-  #: (?radius_mm: Integer, ?margin_mm: Integer, ?band_mm: Integer, ?pad_mm: Integer) -> void
-  def initialize(radius_mm: 75, margin_mm: 60, band_mm: 150, pad_mm: 500)
+  # the band beyond it; near_mm: how far past the start and the goal the
+  # search goes first; pad_mm: how far past the seen part of the map, the
+  # start and the goal it goes when that finds no way
+  #: (?radius_mm: Integer, ?margin_mm: Integer, ?band_mm: Integer, ?near_mm: Integer, ?pad_mm: Integer) -> void
+  def initialize(radius_mm: 75, margin_mm: 60, band_mm: 150, near_mm: 1000, pad_mm: 500)
     @radius = radius_mm
     @margin = margin_mm
     @band = band_mm
+    @near = near_mm
     @pad = pad_mm
     @path_x = [0.0]
     @path_y = [0.0]
@@ -44,15 +46,35 @@ class Planner
   # A path from start to goal (world metres), kept in path_x / path_y.
   # Answers whether there is one. obstacles_i / _j: more cells to keep away
   # from, such as the latest scan's, which the map has not taken in yet.
+  #
+  # The search keeps to the start and the goal and near_mm around them
+  # first: the seen map is several metres across (the X2 sees 6 m), and
+  # searching all of it took up to half a second, long enough for main.rb
+  # to stop the wheels for want of a command. Only when there is no way
+  # there does it search the whole map.
   #: (IntSlam::Map, Float, Float, Float, Float, Array[Integer], Array[Integer]) -> bool
   def plan(map, sx, sy, gx, gy, obstacles_i, obstacles_j)
-    @path_x = []
-    @path_y = []
     si = map.cell(map.m_to_u(sx))
     sj = map.cell(map.m_to_u(sy))
     gi = map.cell(map.m_to_u(gx))
     gj = map.cell(map.m_to_u(gy))
-    window(map, si, sj, gi, gj)
+    window(map, si, sj, gi, gj, @near, false)
+    return true if plan_in(map, sx, sy, gx, gy, si, sj, gi, gj, obstacles_i, obstacles_j)
+
+    near = [@i0, @j0, @w, @h]
+    window(map, si, sj, gi, gj, @pad, true)
+    return false if near == [@i0, @j0, @w, @h]
+
+    plan_in(map, sx, sy, gx, gy, si, sj, gi, gj, obstacles_i, obstacles_j)
+  end
+
+  private
+
+  # plan in the window set
+  #: (IntSlam::Map, Float, Float, Float, Float, Integer, Integer, Integer, Integer, Array[Integer], Array[Integer]) -> bool
+  def plan_in(map, sx, sy, gx, gy, si, sj, gi, gj, obstacles_i, obstacles_j)
+    @path_x = []
+    @path_y = []
     s = index(si, sj)
     g = index(gi, gj)
     return false if s < 0 || g < 0
@@ -78,16 +100,16 @@ class Planner
     true
   end
 
-  private
-
-  #: (IntSlam::Map, Integer, Integer, Integer, Integer) -> void
-  def window(map, si, sj, gi, gj)
-    pad = (@pad + map.res_mm - 1) / map.res_mm
+  # The cells around the start and the goal, pad_mm past them (and past the
+  # seen part of the map when seen)
+  #: (IntSlam::Map, Integer, Integer, Integer, Integer, Integer, bool) -> void
+  def window(map, si, sj, gi, gj, pad_mm, seen)
+    pad = (pad_mm + map.res_mm - 1) / map.res_mm
     i0 = si < gi ? si : gi
     i1 = si > gi ? si : gi
     j0 = sj < gj ? sj : gj
     j1 = sj > gj ? sj : gj
-    unless map.empty?
+    if seen && !map.empty?
       i0 = map.i0 if map.i0 < i0
       i1 = map.i1 if map.i1 > i1
       j0 = map.j0 if map.j0 < j0
