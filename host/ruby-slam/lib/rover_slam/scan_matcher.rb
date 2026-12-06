@@ -8,6 +8,11 @@ module RoverSlam
   # likelihood field, then a hill climb with interpolated scores for the
   # last bit of precision.
   class ScanMatcher
+    # Hill-climb moves at most per step size. A good match takes 7 at most;
+    # a poor one could wander for hundreds (on the rover, past its command
+    # timeout). This keeps refine to about 400 scores.
+    MAX_MOVES = 10
+
     def initialize(window_m: 0.15, window_deg: 8.0, step_deg: 1.0, max_points: 180)
       @window_m = window_m
       @window = window_deg * Math::PI / 180
@@ -78,10 +83,13 @@ module RoverSlam
       dl = map.resolution / 2
       da = @step / 2
       6.times do
+        moves = 0
         improved = true
         while improved
           improved = false
           [[dl, 0, 0], [-dl, 0, 0], [0, dl, 0], [0, -dl, 0], [0, 0, da], [0, 0, -da]].each do |dx, dy, dth|
+            break if moves >= MAX_MOVES
+
             cand = Pose.new(pose.x + dx, pose.y + dy, pose.theta + dth)
             sc = score(map, pts, cand)
             next unless sc > best
@@ -89,6 +97,7 @@ module RoverSlam
             best = sc
             pose = cand
             improved = true
+            moves += 1
           end
         end
         dl /= 2

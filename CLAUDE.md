@@ -6,9 +6,10 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 - `cad/frame.py` — the **single source** of the frame. `cad/frame.FCStd` and every STL under `cad/stl/` are generated from it; never edit them directly.
 - `cad/test_fit.py` — cuts small test-fit pieces out of the frame into `cad/stl/test/`. Regenerate it whenever `frame.py` changes.
 - `pcb/` — main board (schematic and PCB).
-- `firmware/<language>-<purpose>/` — firmware projects (`c-square`, `ruby-square`, `c-slam-bridge`; see `firmware/README.md`). Name new ones the same way.
-- `firmware/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`; `firmware/ruby-square/rover_config.rb` mirrors it for Ruby.
-- `host/ruby-slam/` — host-side SLAM in plain Ruby, with a simulated rover (`bin/simulate`, `bin/fake_rover`). Its packets mirror `firmware/c-slam-bridge/main/protocol.h`.
+- `firmware/<language>-<purpose>/` — firmware projects (`c-square`, `ruby-square`, `c-slam-bridge`, `ruby-slam-bridge`, `ruby-slam-standalone`, ...; see `firmware/README.md`). Name new ones the same way.
+- `firmware/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`; `firmware/ruby-square/rover_config.rb` mirrors it for Ruby, and `ruby-slam-bridge` and `ruby-slam-standalone` keep copies of ruby-square's rover files.
+- `host/ruby-slam/` — host-side SLAM in plain Ruby, with a simulated rover (`bin/simulate`, `bin/fake_rover`). Its packets mirror `firmware/c-slam-bridge/main/protocol.h` (and `ruby-slam-bridge/link.rb`, `ruby-slam-standalone/link.rb`).
+- `firmware/ruby-slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby-slam-bench/` for why). `ruby firmware/ruby-slam-standalone/sim/run.rb` tries it against the simulated rover.
 
 ## Commands
 ```sh

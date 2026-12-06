@@ -1,0 +1,6 @@
+# The XIAO ESP32-S3's 8 MB flash with a 4 MB app: two VMs, each with its own
+# copy of Spinel's runtime, and PSRAM's driver overflow espinel's 1.5 MB.
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+phy_init, data, phy,     0xf000,  0x1000
+factory,  app,  factory, 0x10000, 4M

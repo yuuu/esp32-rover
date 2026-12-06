@@ -27,6 +27,24 @@ class ProtocolTest < Minitest::Test
     assert_in_delta(-0.5, cmd.w, 1e-6)
   end
 
+  def test_route_is_three_floats
+    data = Protocol.route(1.2, -0.3, 1.5, seq: 2)
+    assert_equal 20, data.bytesize
+    assert_equal [0x52, "P".ord, 2], data.unpack("CCv")
+    r = Protocol.decode(data)
+    assert_in_delta 1.2, r.x, 1e-6
+    assert_in_delta(-0.3, r.y, 1e-6)
+    assert_in_delta 1.5, r.theta, 1e-6
+  end
+
+  def test_ping_forget_and_reboot_are_bare_headers
+    assert_equal [0x52, "Q".ord, 3, 0], Protocol.ping(seq: 3).unpack("CCvV")
+    assert_equal "F".ord, Protocol.forget.getbyte(1)
+    assert_equal "B".ord, Protocol.reboot.getbyte(1)
+    assert_equal 8, Protocol.reboot.bytesize
+    assert_nil Protocol.decode(Protocol.ping)
+  end
+
   def test_lidar_carries_the_bytes_as_they_are
     bytes = "\xAA\x55\x01\x00".b
     pkt = Protocol.decode(Protocol.lidar(bytes, t_ms: 5))

@@ -37,3 +37,6 @@ typedef struct __attribute__((packed)) {
 
 #define ODOM_FLAG_STOPPED 0x01   // stopped by the BOOT button or the command watchdog
 #define ODOM_FLAG_ESTOP 0x02     // stopped by the BOOT button (press again to release)
+
+// ruby-slam-standalone uses more packet types ('P', 'Q', 'F', 'B') and flags (0x04, 0x08,
+// 0x10) on top of these; see its link.rb. This bridge ignores them.

@@ -12,6 +12,9 @@ module RoverSlam
   #
   #   nav.start = pose; nav.goal = pose; nav.go!
   #   v, w = nav.update(pose, scan_points, map, now)   # every command period
+  #
+  # home!(pose) instead drives to pose once and turns to its heading, then
+  # waits (home?): to put the rover back where a route starts.
   class Navigator
     SPEED = 0.15             # [m/s]
     TURN_RATE = 0.8          # [rad/s] at most: the scans are not corrected for the motion
@@ -27,6 +30,7 @@ module RoverSlam
     REPLAN_S = 2.0           # plan again this often while driving
     RETRY_S = 1.0            # and this often while blocked or without a path
     DWELL_S = 2.0            # wait this long at each end
+    ALIGN_TOLERANCE = 3.0 * Math::PI / 180 # home!: the heading this close to the pose's
 
     attr_accessor :start, :goal
     attr_reader :state, :path, :target, :legs
@@ -50,19 +54,34 @@ module RoverSlam
       @state = :planning
       @target = nil
       @path = nil
+      @homing = false
     end
+
+    # Drive to pose (in the map) and turn to its heading, then stop there
+    def home!(pose)
+      @state = :planning
+      @target = pose
+      @path = nil
+      @turning = false
+      @homing = true
+    end
+
+    # Whether home! has brought the rover there, facing the way
+    def home? = @state == :home
 
     def stop!
       @state = :idle
       @target = nil
       @path = nil
       @turning = false
+      @homing = false
     end
 
     # pose: where the rover is now; points: the latest scan in the robot frame
     # (Slam#robot_points); now: seconds. Answers the command [v, w].
     def update(pose, points, map, now)
-      return [0.0, 0.0] if @state == :idle || pose.nil?
+      return [0.0, 0.0] if @state == :idle || @state == :home || pose.nil?
+      return align(pose) if @state == :aligning
 
       @target ||= pose.distance(@goal) >= pose.distance(@start) ? @goal : @start
       if @state == :dwell
@@ -74,6 +93,11 @@ module RoverSlam
       end
 
       to_target = pose.distance(@target)
+      if to_target < GOAL_TOLERANCE_M && @homing
+        @state = :aligning
+        @path = nil
+        return align(pose)
+      end
       if to_target < GOAL_TOLERANCE_M
         @legs += 1
         @state = :dwell
@@ -82,7 +106,8 @@ module RoverSlam
         return [0.0, 0.0]
       end
 
-      replan(pose, points, map, now) if @path.nil? || now >= @next_plan
+      # a new leg plans at once; without a path, again only after RETRY_S
+      replan(pose, points, map, now) if @state == :planning || now >= @next_plan
       return [0.0, 0.0] if @path.nil?
 
       v, w = follow(pose, to_target)
@@ -99,8 +124,10 @@ module RoverSlam
       case @state
       when :idle then ready? ? "nav: ready (n starts)" : "nav: no goal (g marks it)"
       when :dwell then "nav: arrived (#{@legs} legs)"
+      when :aligning then "nav: turning to the start's heading"
+      when :home then "nav: back at the start"
       else
-        name = @target.equal?(@goal) ? "goal" : "start"
+        name = @target.equal?(@goal) && !@homing ? "goal" : "start"
         "nav: #{@state} to #{name}#{@path ? format(" (%.2f m path)", path_length) : ""}"
       end
     end
@@ -144,6 +171,18 @@ module RoverSlam
         w = TURN_RATE * (w <=> 0)
       end
       [v, w]
+    end
+
+    # Turns on the spot to the target's heading; home once within ALIGN_TOLERANCE
+    def align(pose)
+      err = Pose.wrap(@target.theta - pose.theta)
+      if err.abs < ALIGN_TOLERANCE
+        @state = :home
+        return [0.0, 0.0]
+      end
+      w = (2.0 * err).clamp(-TURN_RATE, TURN_RATE)
+      w = MIN_TURN_RATE * (w <=> 0) if w.abs < MIN_TURN_RATE
+      [0.0, w]
     end
 
     def blocked?(points, ahead)
