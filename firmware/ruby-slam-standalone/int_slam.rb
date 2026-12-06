@@ -238,6 +238,11 @@ module IntSlam
   # search over whole cells and angle steps, then a hill climb on the
   # interpolated likelihood
   class Matcher
+    # Hill-climb moves at most per step size. A good match takes 7 at most
+    # (sim/run.rb); a poor one could wander for hundreds and hold the slam VM
+    # past main.rb's command timeout. This keeps refine to about 400 scores.
+    MAX_MOVES = 10
+
     attr_reader :last_score #: Float
 
     #: (?window_m: Float, ?window_deg: Float, ?step_deg: Float, ?max_points: Integer) -> void
@@ -388,17 +393,19 @@ module IntSlam
       dl = SUB / 2
       da = @step / 2
       6.times do
+        moves = 0
         improved = true
         while improved
           improved = false
           m = 0
-          while m < 6
+          while m < 6 && moves < MAX_MOVES
             cand = Pose.new(pose.x + DX[m] * dl, pose.y + DY[m] * dl, pose.theta + DTH[m] * da)
             sc = score(map, cand)
             if sc > best
               best = sc
               pose = cand
               improved = true
+              moves += 1
             end
             m += 1
           end
