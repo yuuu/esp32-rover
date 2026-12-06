@@ -4,6 +4,10 @@
 #
 # Two modes, chosen at boot by whether a route is stored in the flash:
 #
+# Wi-Fi is either the rover's own access point (WIFI_MODE = :ap in config.rb:
+# the host joins AP_SSID and finds the rover at 192.168.4.1) or a network
+# the rover joins (:sta).
+#
 # - Teaching (no route): the SLAM bridge of ruby/slam-bridge. Over Wi-Fi the
 #   host (host/slam's bin/rover drive) drives the rover, marks the
 #   start and the goal (g), and sends the route; the rover stores it, and the
@@ -16,15 +20,16 @@
 #
 # In both modes the host can also, over Wi-Fi, forget the route and restart
 # the rover (host/slam's bin/rover teach, or X in bin/rover drive):
-# standalone joins the network at boot too, for WIFI_WAIT_S at most, but only
-# listens for those (and runs without it if there is none).
+# standalone brings Wi-Fi up at boot too (as an access point at once, or
+# trying to join the network for WIFI_WAIT_S at most), but only listens for
+# those (and runs without it if there is none).
 #
 # In standalone mode two VMs share the work: this one (core 0) runs the
 # 10 ms wheel control, reads the X2 and hands its bytes and the odometry to
 # tasks/slam.rb (core 1), which runs SLAM and the navigator and answers with
 # velocity commands. See README.md.
 #
-#   cp config.example.rb config.rb   # the Wi-Fi network, for teaching
+#   cp config.example.rb config.rb   # the Wi-Fi settings, for teaching
 #   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
 require "task"
 require "network"
@@ -86,6 +91,23 @@ def join_wifi(wait_s)
   end
 end
 
+# Starts the rover's own access point; answers whether it is up
+def start_ap
+  Network::WiFi.init
+  Network::WiFi::AccessPoint.start(AP_SSID, AP_PASSWORD, channel: AP_CHANNEL, max_connections: 2)
+  puts "Access point \"#{AP_SSID}\" up: join it from the host, the rover is #{Network::WiFi::AccessPoint.ipv4_address}"
+  true
+rescue IOError => e
+  puts "The access point did not start: #{e.message}"
+  false
+end
+
+# Brings Wi-Fi up as config.rb's WIFI_MODE says: the access point, or
+# joining the network for up to wait_s seconds. Answers whether it is up
+def start_wifi(wait_s)
+  WIFI_MODE == :ap ? start_ap : join_wifi(wait_s)
+end
+
 # The host asked to restart: stop the wheels, let the last packets go, restart
 def reboot(drive)
   drive.stop
@@ -117,7 +139,7 @@ def standalone(route)
   drive = Drive.new
   drive.stop
   link = nil
-  if join_wifi(WIFI_WAIT_S)
+  if start_wifi(WIFI_WAIT_S)
     internal_ram("with Wi-Fi")
     link = Link.new(UDP_PORT, CMD_TIMEOUT_MS)
     puts "Listening on UDP port #{UDP_PORT} (the host can forget the route and restart the rover)"
@@ -256,7 +278,7 @@ def teach
   drive = Drive.new
   drive.stop
   button = Button.new
-  sleep 5 until join_wifi(60)
+  sleep 5 until start_wifi(60)
   link = Link.new(UDP_PORT, CMD_TIMEOUT_MS)
   puts "Listening on UDP port #{UDP_PORT}"
   lidar = Lidar.new
