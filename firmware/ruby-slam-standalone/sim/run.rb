@@ -78,7 +78,8 @@ wall = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     dropped = true
     puts format("dropped a box at (%.2f, %.2f)", mx, my)
   end
-  puts "#{format("%6.1f s", t_ms / 1000.0)}  #{brain.status}" if (t_ms % 10_000).zero?
+  # every 10 s: t_ms only lands here every SENSE_PERIOD_MS, not always on a multiple of 10 s
+  puts "#{format("%6.1f s", t_ms / 1000.0)}  #{brain.status}" if t_ms % 10_000 < SENSE_PERIOD_MS
 end
 
 t = rover.truth
