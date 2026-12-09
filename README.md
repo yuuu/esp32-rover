@@ -1,5 +1,7 @@
 # esp32-rover
 
+![The rover with the YDLIDAR X2 on top and the basket on the front](docs/images/rover.jpg)
+
 A small, low-cost differential-drive rover for experimenting with SLAM. A Seeed XIAO ESP32-S3 drives two geared DC motors with encoders, and a YDLIDAR X2 2D LiDAR sits on top. The frame is 3D-printed and generated from a parametric FreeCAD script.
 
 Inspired by the Vstone LightRover E32 and the Maker's Pet Mini.
