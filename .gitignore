@@ -32,6 +32,9 @@ firmware/c/*/managed_components/
 # Local settings such as Wi-Fi credentials (see firmware/c/slam-bridge/README.md)
 firmware/c/*/sdkconfig.local
 firmware/ruby/*/config.rb
+firmware/picoruby/*/app/config.rb
+# The CRuby build of picoruby-slam_core (firmware/picoruby/slam-standalone/sim/slam_core.rb makes it)
+firmware/picoruby/*/sim/ext/build/
 
 # Claude Code personal notes (private to this checkout)
 CLAUDE.local.md

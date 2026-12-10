@@ -1,0 +1,23 @@
+# esp32-rover firmware/picoruby/slam-standalone: add after R2P2-ESP32's
+# sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/spiram (bin/install
+# copies it to sdkconfigs/rover)
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-rover.csv"
+# the speed firmware/ruby/slam-bench measured SLAM at
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# The Ruby VM runs from flash through the instruction cache, with its heap in
+# PSRAM: R2P2's 16 KB cache, DIO flash and 40 MHz PSRAM made it 3 to 10 times
+# slower than this (measured on the rover: the wheel control's Drive#tick 4.8 ms
+# -> 1.1 ms, a method call 132 -> 35 us). The 32 KB cache takes 19 KB of
+# internal RAM; a 64 KB data cache gained 5% more for 32 KB, so it stays 32 KB.
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Wi-Fi's buffers in PSRAM, so internal RAM is left for the tasks' stacks
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# A task that runs off the end of its stack stops there with a panic that names
+# it, instead of going on over the heap next to it (R2P2's VM task overflowed its
+# 8 KB silently and corrupted the heap; .env sets PICORB_TASK_STACK_SIZE=32768)
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y

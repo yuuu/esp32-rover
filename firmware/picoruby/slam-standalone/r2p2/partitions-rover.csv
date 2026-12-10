@@ -1,0 +1,11 @@
+# R2P2-ESP32's partitions on the XIAO ESP32-S3's 8 MB flash, with a 4 MB app
+# (R2P2's own 2 MB has little room left for picoruby-slam_core with Wi-Fi).
+#
+# storage stays where R2P2's is: picoruby-littlefs does not look the partition
+# up, it uses the fixed LFS_FLASH_TARGET_OFFSET (0x210000, 1 MB). So the app
+# goes after it, and 0x10000-0x210000 is left unused.
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x6000,
+phy_init, data, phy,      0xf000,   0x1000,
+storage,  data, littlefs, 0x210000, 0x100000,
+factory,  app,  factory,  0x310000, 0x400000,

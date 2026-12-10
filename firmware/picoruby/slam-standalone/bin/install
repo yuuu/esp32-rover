@@ -1,0 +1,103 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Puts slam-standalone into an R2P2-ESP32 checkout, ready for `rake build`:
+#
+# - the mrbgem (mrbgems/picoruby-slam_core) into <R2P2>/mrbgems/, named in
+#   components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb;
+# - the partition table and the sdkconfig fragment (r2p2/) at
+#   <R2P2>/partitions-rover.csv and <R2P2>/sdkconfigs/rover;
+# - the Ruby (app/, with rover_config.rb, drive.rb, odometry.rb and encoder.rb
+#   of firmware/ruby/packages/rover), compiled by the checkout's own mrbc,
+#   into <R2P2>/storage/home/rover/*.mrb, and a /home/app.rb that runs it at
+#   boot. Compiled here, as R2P2 would compile a .rb on the rover inside the
+#   8 KB stack of its VM task, where requires nested this deep overflow it.
+#   Each `require_relative "x"` becomes `require "/home/rover/x"`: PicoRuby
+#   finds a require_relative's directory from the file name mrbc recorded,
+#   which is this PC's.
+#
+# Run it again after changing any of them. It changes nothing else.
+#
+#   firmware/picoruby/slam-standalone/bin/install path/to/R2P2-ESP32
+require "fileutils"
+require "tmpdir"
+
+ROOT = File.expand_path("..", __dir__)
+PACKAGE = File.expand_path("../../ruby/packages/rover", ROOT)
+SHARED = %w[rover_config.rb drive.rb odometry.rb encoder.rb].freeze
+GEM_LINE = "  conf.gem gemdir: File.expand_path('../../../mrbgems/picoruby-slam_core', __dir__) # esp32-rover"
+APP_RB = "# esp32-rover: firmware/picoruby/slam-standalone (bin/install wrote this)\nrequire \"/home/rover/main\"\n"
+
+r2p2 = ARGV[0] or abort "usage: #{$PROGRAM_NAME} path/to/R2P2-ESP32"
+r2p2 = File.expand_path(r2p2)
+config = File.join(r2p2, "components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb")
+abort "#{r2p2} is not an R2P2-ESP32 checkout (no #{config})" unless File.file?(config)
+MRBC = File.join(r2p2, "components/picoruby-esp32/picoruby/build/host/bin/mrbc")
+abort "#{MRBC} is missing: run `rake setup` in #{r2p2} first" unless File.executable?(MRBC)
+unless File.file?(File.join(ROOT, "app/config.rb"))
+  abort "app/config.rb is missing: cp #{ROOT}/app/config.example.rb #{ROOT}/app/config.rb and set the Wi-Fi in it"
+end
+
+def say(what) = puts("  #{what}")
+
+puts "Installing into #{r2p2}:"
+
+gem_dst = File.join(r2p2, "mrbgems/picoruby-slam_core")
+FileUtils.rm_rf(gem_dst)
+FileUtils.mkdir_p(File.dirname(gem_dst))
+FileUtils.cp_r(File.join(ROOT, "mrbgems/picoruby-slam_core"), gem_dst)
+say "mrbgems/picoruby-slam_core"
+
+text = File.read(config)
+if text.include?("picoruby-slam_core")
+  say "#{config.delete_prefix("#{r2p2}/")} (already names the gem)"
+else
+  at = text.rindex(/^end\b/) or abort "no closing `end` in #{config}"
+  File.write(config, "#{text[0...at]}\n#{GEM_LINE}\n#{text[at..]}")
+  say "#{config.delete_prefix("#{r2p2}/")} (+ the gem)"
+end
+
+FileUtils.cp(File.join(ROOT, "r2p2/partitions-rover.csv"), File.join(r2p2, "partitions-rover.csv"))
+say "partitions-rover.csv"
+FileUtils.mkdir_p(File.join(r2p2, "sdkconfigs"))
+FileUtils.cp(File.join(ROOT, "r2p2/sdkconfig.rover"), File.join(r2p2, "sdkconfigs/rover"))
+say "sdkconfigs/rover"
+
+home = File.join(r2p2, "storage/home")
+dst = File.join(home, "rover")
+FileUtils.rm_rf(dst)
+FileUtils.mkdir_p(dst)
+sources = Dir[File.join(ROOT, "app/*.rb")].reject { |f| File.basename(f) == "config.example.rb" } +
+          SHARED.map { |f| File.join(PACKAGE, f) }
+Dir.mktmpdir do |tmp|
+  sources.each do |src|
+    name = File.basename(src)
+    rb = File.join(tmp, name)
+    File.write(rb, File.read(src).gsub(/^(\s*)require_relative\s+(["'])([^"']+)\2/) { "#{$1}require \"/home/rover/#{$3}\"" })
+    # -g: file names and lines in the rover's backtraces
+    system(MRBC, "-g", "-o", File.join(dst, File.basename(name, ".rb") + ".mrb"), rb) or abort "mrbc failed on #{src}"
+  end
+end
+say "storage/home/rover/ (#{sources.size} files, compiled)"
+
+app = File.join(home, "app.rb")
+if File.file?(app) && File.read(app) != APP_RB
+  FileUtils.mv(app, "#{app}.bak")
+  say "storage/home/app.rb.bak (the app.rb that was there)"
+end
+File.write(app, APP_RB)
+say "storage/home/app.rb"
+
+puts <<~NEXT
+
+  Then, in #{r2p2}, with this in .env (or exported; delete sdkconfig if it was made without it):
+
+    SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/spiram;sdkconfigs/rover
+    USE_WIFI=1
+    PICORB_TASK_STACK_SIZE=32768
+
+    rake setup_esp32s3      # once, or after changing .env (the VM task's 8 KB stack overflows)
+    rake picoruby:build     # the mruby VM (FemtoRuby's mruby/c cannot take the gem)
+    FULL_FLASH=1 rake flash # FULL_FLASH: the new partition table and storage/home/rover
+    rake monitor
+NEXT

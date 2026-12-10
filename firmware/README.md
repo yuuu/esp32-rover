@@ -1,7 +1,8 @@
 # Firmware
 
 Firmware projects, by language: `c/` for C on ESP-IDF, `ruby/` for Ruby on
-[espinel](https://github.com/yuuu/espinel). Each project is a directory named for its purpose; a
+[espinel](https://github.com/yuuu/espinel), `picoruby/` for Ruby on
+[PicoRuby](https://github.com/picoruby/R2P2-ESP32) (R2P2-ESP32). Each project is a directory named for its purpose; a
 project written in both languages has the same name in each. Add new projects the same way.
 
 | Project | Language | What it does |
@@ -11,6 +12,7 @@ project written in both languages has the same name in each. Add new projects th
 | [`c/slam-bridge`](c/slam-bridge/) | C (ESP-IDF v5.5) | Streams odometry and LiDAR bytes to a SLAM host over Wi-Fi, drives at its commands |
 | [`ruby/slam-bridge`](ruby/slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
 | [`ruby/slam-standalone`](ruby/slam-standalone/) | Ruby (espinel, ESP-IDF v6.1) | Shuttles between two points with SLAM on the rover itself, no PC (taught once over Wi-Fi) |
+| [`picoruby/slam-standalone`](picoruby/slam-standalone/) | Ruby and C (PicoRuby, R2P2-ESP32) | The same standalone shuttle on PicoRuby's VM, with SLAM and planning in an mrbgem in C (not yet run on the rover) |
 | [`ruby/slam-bench`](ruby/slam-bench/) | Ruby (espinel, ESP-IDF v6.1) | Measures whether the host's SLAM can run on the rover itself (no driving) |
 
 ## Shared code
