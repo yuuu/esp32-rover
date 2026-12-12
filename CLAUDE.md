@@ -5,7 +5,7 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 ## Repository layout
 - `cad/frame.py` — the **single source** of the frame. `cad/frame.FCStd` and every STL under `cad/stl/` are generated from it; never edit them directly.
 - `cad/test_fit.py` — cuts small test-fit pieces out of the frame into `cad/stl/test/`. Regenerate it whenever `frame.py` changes.
-- `pcb/` — main board (schematic and PCB).
+- `pcb/` — main board v2 for JLCPCB assembly (ESP32-S3-WROOM-1, DRV8833). `pcb/gen/parts.py` is the source of the schematic and the PCB placement; `pcb/gen/build.sh` regenerates both in the KiCad 10 Docker image and runs ERC/DRC. See `pcb/README.md`.
 - `firmware/<language>/<purpose>/` — firmware projects: `c/` (ESP-IDF: `square`, `slam-bridge`) and `ruby/` (espinel: `square`, `slam-bridge`, `slam-standalone`, `slam-bench`); see `firmware/README.md`. Put new ones under the language directory, with no language prefix in the name.
 - `firmware/c/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`.
 - `firmware/ruby/packages/rover/` — spin package shared by the Ruby projects (motor, encoder, odometry, drive, button, and `rover/lidar`, `rover/link`); its `rover_config.rb` mirrors `rover_config.h`. Projects pull it in through a path dependency in their own `spin.toml` (espinel reads it at build time). `firmware/ruby/sim/` holds the CRuby stubs the projects' `sim/run.rb` share.
@@ -47,5 +47,6 @@ cd host/slam && rake test && bin/rover simulate
 
 ### KiCad (`pcb/`)
 - Do not hand-edit `.kicad_*` files. Change them through KiCad, or through tooling that drives KiCad.
+- Until the board is routed, change `pcb/gen/parts.py` and rerun `pcb/gen/build.sh`. It rebuilds the PCB from nothing, so once routing has started, change the design in KiCad instead.
 - Do not modify the schematic file while it is open in the schematic editor, because saving from the editor overwrites the change.
 - Run DRC only after refilling zones and saving.
