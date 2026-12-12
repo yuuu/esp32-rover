@@ -142,6 +142,15 @@ LOAD_LASER_CLR = 10.0   # the load must stay this far below the scan plane
 # Payload limit: keeps the combined center of gravity within about half of the axle-to-caster
 # distance, so the wheels still carry about half the weight
 LOAD_MASS_MAX = 150     # g
+# Flashing stand (separate part, a tool rather than part of the rover). The base rests on a
+# ladder frame of walls with the tires hanging free, and the caster holders drop into pockets
+# that keep the rover from sliding off. The walls stay between the tires, so it fits either way round
+STAND_TIRE_CLR = 10.0   # tire bottom to the stand floor top
+STAND_FLOOR_T = 3.0
+STAND_WALL = 3.0
+STAND_HALF_W = 32.0     # outer Y of the side walls (the tire inner faces are at Y=+-39)
+STAND_POCKET_CLR = 1.0  # caster holder clearance in its pocket (per side)
+STAND_Z0 = -(STAND_TIRE_CLR + STAND_FLOOR_T)   # stand bottom in assembly coords (top = BASE_Z)
 
 
 def box(lx, ly, lz, cx=0, cy=0, z0=0):
@@ -288,6 +297,47 @@ def make_caster(cx):
     for sy in (1, -1):
         cuts.append(cyl(SELF_TAP_M3 / 2, z1 - CASTER_Z0 + 2, cx, sy * CASTER_SCREW_Y, CASTER_Z0 - 1))
     return h.cut(cuts).removeSplitter()
+
+
+# ================================================================ Caster ball (separate part)
+def make_ball(cx):
+    # Printed stand-in for the caster ball, so the rover can be built from the STLs alone.
+    # Printed as a plain sphere: it needs supports under it, and sanding helps it roll
+    return Part.makeSphere(BALL_D / 2, V(cx, 0, BALL_Z))
+
+
+# ================================================================ Flashing stand (separate tool)
+def make_stand():
+    # Built in assembly coordinates: the wall tops touch the base bottom (Z=BASE_Z)
+    z_f = STAND_Z0 + STAND_FLOOR_T          # floor top
+    h = BASE_Z - z_f                        # wall height
+    w, hw = STAND_WALL, STAND_HALF_W
+    floor = cyl(BODY_D / 2, STAND_FLOOR_T, 0, 0, STAND_Z0)
+    walls = [box(BODY_D, w, h, 0, sy * (hw - w / 2), z_f) for sy in (1, -1)]   # side walls
+    walls.append(box(w, 2 * hw, h, 0, 0, z_f))                                   # middle rib
+    px = CASTER_R + STAND_POCKET_CLR        # pocket half size around each caster holder
+    for sx in (1, -1):
+        cx = sx * CASTER_X
+        for x in (cx - sx * (px + w / 2), cx + sx * (px + w / 2)):            # inner and end walls
+            walls.append(box(w, 2 * hw, h, x, 0, z_f))
+        for sy in (1, -1):                                                    # pocket side walls
+            walls.append(box(2 * (px + w), w, h, cx, sy * (px + w / 2), z_f))
+    # Keep the walls inside the deck outline (the corners would stick out past the rover)
+    frame = walls[0].fuse(walls[1:]).common(cyl(BODY_D / 2 - 2, h, 0, 0, z_f))
+    # Lightening windows in the floor: inside each cell of the frame, and outside the side walls
+    # (the full-diameter floor is only there to keep the stand from tipping over)
+    m, zc, hc = STAND_FLOOR_T, STAND_Z0 - 1, STAND_FLOOR_T + 2
+    x_in = CASTER_X - px - w                 # inner face of the pocket's inner wall
+    cuts = []
+    for sx in (1, -1):
+        x0, x1 = w / 2 + m, x_in - m         # cell between the middle rib and the pocket
+        cuts.append(rounded_rect(x1 - x0, 2 * (hw - w - m), 3, hc, sx * (x0 + x1) / 2, 0, zc))
+        cuts.append(rounded_rect(2 * (px - m), 2 * (px - m), 3, hc, sx * CASTER_X, 0, zc))
+        for sy in (1, -1):                   # outside the side walls, split by a bar at X=0
+            y0, y1 = hw + m, BODY_D / 2 - 5
+            win = box(y1, y1 - y0, hc, sx * (y1 / 2 + m), sy * (y0 + y1) / 2, zc)
+            cuts.append(win.common(cyl(y1, hc, 0, 0, zc)))
+    return floor.cut(cuts).fuse(frame).removeSplitter()
 
 
 # ================================================================ Mid deck (PCB)
@@ -441,8 +491,6 @@ def ref_parts():
     head = cyl(LIDAR_HEAD_D / 2, LIDAR_H - 19, 0, 0, lz + 19)
     lmotor = cyl(7, 17 - LIDAR_MOTOR_GAP, 44, 0, lz + LIDAR_MOTOR_GAP)
     refs["LiDAR_X2"] = head.fuse(legs + [plate, lmotor])
-    for x in (CASTER_X, -CASTER_X):
-        refs["Ball_%d" % x] = Part.makeSphere(BALL_D / 2, V(x, 0, BALL_Z))
     return refs
 
 
@@ -461,9 +509,16 @@ def main():
     printed_assy["Wheel_R"] = place_wheel(wheel, -1)
     printed_assy["Caster_F"] = make_caster(CASTER_X)
     printed_assy["Caster_B"] = make_caster(-CASTER_X)
+    printed_assy["Ball_F"] = make_ball(CASTER_X)
+    printed_assy["Ball_B"] = make_ball(-CASTER_X)
 
     grp_p = doc.addObject("App::DocumentObjectGroup", "Printed")
     grp_r = doc.addObject("App::DocumentObjectGroup", "Reference")
+    grp_t = doc.addObject("App::DocumentObjectGroup", "Tools")
+    stand = make_stand()
+    o = doc.addObject("Part::Feature", "Stand")
+    o.Shape = stand
+    grp_t.addObject(o)
     for name, shp in printed_assy.items():
         o = doc.addObject("Part::Feature", name)
         o.Shape = shp
@@ -502,6 +557,15 @@ def main():
     c = make_caster(0)
     c.translate(V(0, 0, -c.BoundBox.ZMin))
     Mesh.Mesh(c.tessellate(0.02)).write(os.path.join(stl_dir, "Caster_x2.stl"))
+    # Caster ball: a sphere has no flat face, so it simply sits on the bed
+    b = make_ball(0)
+    b.translate(V(0, 0, -b.BoundBox.ZMin))
+    Mesh.Mesh(b.tessellate(0.01)).write(os.path.join(stl_dir, "Ball_x2.stl"))
+
+    # Stand: floor down
+    st = stand.copy()
+    st.translate(V(0, 0, -st.BoundBox.ZMin))
+    Mesh.Mesh(st.tessellate(0.05)).write(os.path.join(stl_dir, "Stand.stl"))
 
     # Report
     for name, shp in list(printed_assy.items()):
@@ -512,6 +576,7 @@ def main():
     # Interference check (printed parts vs reference parts)
     refs = ref_parts()
     allp = dict(printed_assy)
+    allp["Stand"] = stand
     for pn, ps in allp.items():
         for rn, rs in refs.items():
             v = ps.common(rs).Volume
