@@ -57,6 +57,7 @@ with `ROVER_CHECK_MODE=1` on the first board anyway.
 The motor cables need new connectors: v1 had them on screw terminals.
 
 ## Status and what's left
+Step-by-step instructions for finishing the board in KiCad: [HANDOFF.md](HANDOFF.md) (Japanese).
 - [x] Schematic: ERC leaves 4 warnings (GND on the IMU address pins and DRV8833 ISEN, connected on purpose)
 - [x] Placement, outline, holes, GND pours on both layers: DRC has no errors besides the unrouted nets.
   It warns that U1 differs from the library, because the module's antenna keepout and courtyard are
