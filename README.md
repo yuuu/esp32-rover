@@ -17,7 +17,7 @@ Inspired by the Vstone LightRover E32 and the Maker's Pet Mini.
 | Tires | FEETECH FS90R-W rubber tires (Φ60) on printed wheels |
 | LiDAR | YDLIDAR X2 |
 | Battery | 6× AA in a COMF BH-363-1B holder |
-| Caster | Φ11.7 mm ball in a printed holder ×2 |
+| Caster | Φ11.7 mm ball in a printed holder ×2 (a printable ball, Ball_x2, is included) |
 
 The motor supply (VM) comes from a 5 V L7805 regulator. Do not connect the battery directly to VM, because the TC78H653 is rated for at most 7.5 V.
 
@@ -34,7 +34,7 @@ cad/
   frame.py        Parametric frame (FreeCAD Python). Single source for the model and STLs
   frame.FCStd     Generated assembly model
   test_fit.py     Generates small test-fit pieces
-  stl/            Printable parts (Base_Plate, Mid_Deck, Top_Deck, Wheel_x2, Caster_x2, Basket)
+  stl/            Printable parts (Base_Plate, Mid_Deck, Top_Deck, Wheel_x2, Caster_x2, Ball_x2, Basket, Stand)
   stl/test/       Test-fit pieces (generated, not tracked)
 pcb/              Main board (KiCad): 60×60 mm, M3 holes on a 50 mm pitch
 firmware/         Firmware projects, one directory each (see firmware/README.md)
