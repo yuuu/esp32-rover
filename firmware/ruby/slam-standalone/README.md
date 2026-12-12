@@ -6,67 +6,81 @@ SLAM, path planner and navigator run on the XIAO ESP32-S3 itself, in Ruby on
 [`ruby/slam-bench`](../slam-bench/).
 
 ## Use
-The host reaches the rover over Wi-Fi in one of two ways, set by `WIFI_MODE` in `config.rb`:
+Everything is done from a phone's (or a PC's) browser. The rover brings Wi-Fi up at boot in one of
+two ways, set by `WIFI_MODE` in `config.rb`:
 
-- `:ap` (the default): the rover is an access point of its own. Join `AP_SSID` from the host
-  (with `AP_PASSWORD`), and the rover is at `192.168.4.1`. No router is needed, so it works
-  anywhere; the host is off its usual network while it is joined.
-- `:sta`: the rover joins your network (`WIFI_SSID`, `WIFI_PASSWORD`), and its address comes
-  from the router (it prints it at boot).
+- `:ap` (the default): the rover is an access point of its own, `AP_SSID` (with `AP_PASSWORD`).
+  Join it and **the page opens by itself**: the rover answers every DNS name with its own address
+  and redirects every other page to its own, so the phone takes it for a Wi-Fi login page (a
+  captive portal). If it does not open, browse to `http://192.168.4.1/`. No router is needed.
+  - iPhone: the page opens in the login sheet. Leave it open while driving (or choose "Use
+    Other Network"/"Cancel" → "Use Without Internet" and open the address in Safari): cancelling
+    it outright may take the phone off the access point.
+  - Android: tap the "Sign in to network" notification if the page does not come up, and keep
+    the phone on the network when it says it has no Internet access.
+- `:sta`: the rover joins your network (`WIFI_SSID`, `WIFI_PASSWORD`) and prints its address at boot:
+  open `http://<that address>/`. There is no captive portal on someone else's network.
 
-1. **Teach** (Wi-Fi, with the host). With no route stored the rover boots as the SLAM bridge of
-   [`ruby/slam-bridge`](../slam-bridge/): run `bin/rover drive <rover address>` on the host
-   with the rover on the start point (or press `h` there), drive it to the goal, and press `g`.
-   That is all: the host sends the route (the goal as seen from the start) until the rover has
-   stored it in its flash, drives it back to the start, turns it the way it faced there (in the
-   simulation within 5 cm and 3°), and restarts it. `w`/`a`/`s`/`d` or space cancel the way back.
-2. **Run** (no PC). With a route stored the rover boots standalone and **starts shuttling 10 s
-   after boot**, so a reset or power-up on the start point (facing as when taught) runs it too.
-   BOOT stops it and starts it again, and BOOT within those 10 s keeps it still. It plans around
-   what its map shows, stops for anything close ahead and plans again, and waits 2 s at each end.
-3. **Teach again.** `bin/rover teach <address>` forgets the route and restarts the rover into
-   teaching. Without the PC: hold BOOT for 3 s while standalone, then reset it.
+The page has a sketch of the start (green), the goal (red), the rover (blue) and where it went,
+arrows that drive the rover while held (0.15 m/s, 0.8 rad/s; it stops when the finger leaves or
+no command came for 0.5 s), and these buttons:
 
-The map is built anew on every run, from the start point: the rover finds the goal only because
-it starts where and how it was taught. Put it back the same way each time.
+| | |
+|---|---|
+| ゴールをここに設定 (set the goal here) | store where the rover is now (in the map) in the flash, as the goal |
+| スタートへ戻る (back to the start) | drive back to the start, turn to face as there, and stop |
+| 往復開始 (start shuttling) | shuttle between the start and the goal, waiting 2 s at each end |
+| 停止 (stop) | stop; the arrows drive again |
+| ルートを消す (forget the route) | clear the goal from the flash |
+| 再起動 (restart) | restart the rover (put it on the start first, facing as when taught) |
 
-### From the host
-Standalone, the rover still brings Wi-Fi up at boot and listens on the same UDP port, for these
-only. With `:ap` the access point is up at once, and stays up: the host can join it at any
-time. With `:sta` it tries to join the network for 8 s, within the 10 s before it starts (BOOT
-is read only after that). In `host/slam`:
+Pressing an arrow while the rover shuttles or goes home takes over from it.
 
-```sh
-bin/rover status 192.168.4.1          # teaching or standalone, route stored, shuttling
-bin/rover teach 192.168.4.1           # forget the route and restart into teaching
-```
+1. **Teach.** Put the rover where the start should be and power it up (or reset it). Join the
+   access point, drive the rover to the goal with the arrows, and press ゴールをここに設定. Then
+   スタートへ戻る brings it back (in the simulation within 6 cm and 2°), and 往復開始
+   runs it at once.
+2. **Run** (no phone needed). With a route stored the rover **starts shuttling 10 s after boot**, so
+   a reset or power-up on the start point (facing as when taught) runs it. 停止, an arrow or BOOT
+   within those 10 s keeps it still; BOOT stops and starts it. It plans around what its map shows, stops for
+   anything close ahead and plans again.
+3. **Teach again.** ルートを消す (or hold BOOT for 3 s), then drive to the new goal and set it.
 
-(With `:sta`, the address the rover printed in place of `192.168.4.1`.) In `bin/rover drive`,
-`X` forgets the route. With `:sta`, if the rover did not find the network at boot, or loses it
-later (it does not join again), only BOOT and the reset button control it.
+The map is built anew on every boot, from where the rover is: **that place is the start**, and the
+rover finds the goal only because it starts where and how it was taught. Put it back the same way
+each time.
 
 ## How it runs
 ```
-core 0  main.rb        10 ms wheel control, BOOT, the X2's UART; every 20 ms the odometry and
-                       the X2's bytes go to :sense; the commands from :command drive the wheels
-                       (stopped when none came for 500 ms, or after BOOT)
+core 0  main.rb        10 ms wheel control, BOOT, the X2's UART, the page (Web) and the DNS
+                       answers; every 20 ms the odometry, the mode and the goal and the X2's bytes
+                       go to :sense; the slam VM's reports on :command drive the wheels when it
+                       drives (stopped when none came for 500 ms)
 core 1  tasks/slam.rb  Brain: parses the X2 (X2Parser), runs SLAM on each rotation
                        (IntSlam::Slam), plans (Planner) and follows the path (Navigator);
-                       a command every 100 ms
+                       a report (command and pose) every 100 ms
 ```
-The two are separate VMs (espinel's `Task`) and share nothing but the two queues. The
+The two are separate VMs (espinel's `Task`) and share nothing but the two queues. SLAM runs from
+boot in every mode, so the pose the page shows, and the goal it stores, are SLAM's. The
 algorithms are host/slam's, with every per-point step in Integers and typed with inline RBS
 (`#:` comments): a Float is a software double on the ESP32-S3.
 
+The web server is polled from the 10 ms loop and never waits (`IO.select` with no timeout before
+every read); a request is one connection (`Connection: close`), and the page is small (5 KB) so
+that it goes out in one write.
+
 | File | |
 |---|---|
-| `main.rb` | boot: teaching or standalone; the core 0 loop of each |
+| `main.rb` | boot, Wi-Fi, and the core 0 loop |
+| `controller.rb` | the mode (by hand, shuttling, going home) and the page's API, with no hardware or socket in it |
+| `web.rb` | `Web`, the HTTP server (the page and `/api/...`, the captive portal's redirect), and `Dns` |
+| `page.rb` | the page, in one String |
 | `tasks/slam.rb` | the slam VM's loop |
 | `brain.rb` | what the slam VM does, with no Task in it (`sim/run.rb` runs it in CRuby) |
 | `slam/int_slam.rb` | the map, scan matcher and SLAM in Integers (from `ruby/slam-bench`). The files under `slam/` are the algorithms alone, with no project setting in them |
 | `slam/x2_parser.rb` | the X2's packets into robot-frame points, in Integers, with lookup tables |
 | `slam/planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
-| `slam/navigator.rb` | shuttling: pure pursuit, turning on the spot, stopping for obstacles |
+| `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `standalone_config.rb` | the parameters |
@@ -74,14 +88,13 @@ algorithms are host/slam's, with every per-point step in Integers and typed with
 | `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
 
-From the rover package it takes `require "rover"` (the hardware, wheels and BOOT button),
-`require "rover/lidar"` (the X2's bytes from the UART) and `require "rover/link"` (teaching's UDP
-packets, with `P` (the route), `Q` (state), `F` (forget) and `B` (restart) on top of
-ruby/slam-bridge's).
+From the rover package it takes `require "rover"` (the hardware, wheels and BOOT button) and
+`require "rover/lidar"` (the X2's bytes from the UART). It no longer talks to `host/slam` over UDP:
+`bin/rover drive`, `status` and `teach` are for the other firmware.
 
 ## Building
 It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages, `Machine.reset`,
-`Network::WiFi::AccessPoint`,
+`Network::WiFi::AccessPoint`, `TCPServer`,
 and `spin.toml`'s path dependencies on Spinel's `-I`), with its image built from the Spinel commit
 its `.spinel-version` names (`rake image` after checking that commit out: an image from an older
 Spinel fails to build it), and in the espinel checkout's `sdkconfig` (generated, not in git):
@@ -118,19 +131,30 @@ bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/slam-standalone
 bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/slam-standalone
 ```
 
-The rover does not move by itself after flashing: teaching drives only at the host's commands,
-and standalone waits for BOOT.
+The rover does not move by itself after flashing with no route stored: only the page's arrows
+drive it. With a route stored (in the flash, which flashing keeps) it starts shuttling 10 s after boot.
 
 ## Trying it without the robot
-`sim/run.rb` runs `Brain` in CRuby against host/slam's simulated rover in its sample room,
-faster than real time, with the messages main.rb would send:
+`sim/run.rb` runs `Brain` and `Controller` in CRuby against host/slam's simulated rover in its
+sample room, faster than real time, with the messages main.rb would send:
 
 ```sh
-ruby sim/run.rb                      # shuttle to (2.3, 1.5), around the box in the middle
+ruby sim/run.rb                      # a route to (2.3, 1.5) stored: shuttle, around the box in the middle
 ruby sim/run.rb --obstacle           # and a box dropped on the way back
+ruby sim/run.rb --teach --seconds 150  # drive there with the arrows, set the goal, go home, shuttle
 ```
 
-It prints how close the rover really came to each end. With the defaults: 3 legs in 90 s,
-4 to 6 cm from each end, never closer than 18 cm to a wall, the SLAM pose 9 mm from the truth;
-with `--obstacle`, 4 legs in 110 s around the box. (host/slam's `bin/rover simulate --goal 2.3,1.5`
-gives the same: 4.7 to 5.7 cm, 18 cm.)
+It prints how close the rover really came to each end. With the defaults: 4 legs in 105 s,
+4 to 6 cm from each end, never closer than 18 cm to a wall, the SLAM pose 1 cm from the truth.
+With `--teach` the goal is set 2 mm from where the rover really is, it comes home within 6 cm
+and 1.3°, and shuttles 3 legs within 6 cm.
+
+`sim/web.rb` serves the page against the simulated rover in real time, to try the page in a
+desktop browser (no captive portal there):
+
+```sh
+ruby sim/web.rb                      # then open http://localhost:8080/
+ruby sim/web.rb --route 2.3,1.5      # booted with a route stored: shuttles after 10 s
+```
+
+(host/slam's `bin/rover simulate --goal 2.3,1.5` gives the same: 4.7 to 5.7 cm, 18 cm.)

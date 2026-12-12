@@ -3,12 +3,12 @@
 # Parameters of the standalone SLAM rover. The hardware is in
 # rover_config.rb; the Wi-Fi settings (the access point or the network) in config.rb.
 
-# ---------------------------------------------------------------- teaching (Wi-Fi, as ruby/slam-bridge)
-UDP_PORT = 5600            # the port the rover listens on
-ODOM_PERIOD_MS = 20        # odometry packets at 50 Hz
-CMD_TIMEOUT_MS = 500       # stop when no command came for this long
-LIDAR_CHUNK = 512          # the most X2 bytes in one packet
-LIDAR_FLUSH_MS = 20        # send what came at least this often
+# ---------------------------------------------------------------- the browser (web.rb, page.rb)
+HTTP_PORT = 80
+CMD_TIMEOUT_MS = 500       # stop when no command came for this long (the page sends one every 150 ms)
+MANUAL_SPEED = 0.15        # the arrows: forward and back [m/s], turning [rad/s]
+MANUAL_BACK_SPEED = 0.10
+MANUAL_TURN_RATE = 0.8     # as the navigator's: the scans are not corrected for the motion
 
 # ---------------------------------------------------------------- driving
 MAX_SPEED = 0.30           # limits on the commanded velocities [m/s], [rad/s]
@@ -16,16 +16,15 @@ MAX_TURN_RATE = 2.5
 LINEAR_ACCEL = 0.50        # [m/s^2]
 ANGULAR_ACCEL = 6.0        # [rad/s^2]
 
-# ---------------------------------------------------------------- standalone
+# ---------------------------------------------------------------- the two VMs
 SENSE_PERIOD_MS = 20       # odometry and the X2's bytes to the slam VM at 50 Hz
 COMMAND_PERIOD_MS = 100    # the slam VM's commands at 10 Hz
 SLAM_CORE = 1              # the slam VM's core; main runs on the other
 LONG_PRESS_S = 3.0         # holding BOOT this long forgets the route (back to teaching)
-WIFI_WAIT_S = 8            # standalone, WIFI_MODE :sta: how long to try joining at boot (within START_DELAY_S)
-STATE_PERIOD_MS = 200      # standalone: ODOM packets (the state in their flags) to the host
-MEMORY_PERIOD_MS = 30_000   # standalone: print the internal RAM left this often
-START_DELAY_S = 10.0       # standalone: start shuttling this long after boot (BOOT before it: stay)
-REBOOT_DELAY_MS = 200      # after the host's reboot: the last packets go out first
+WIFI_WAIT_S = 8            # WIFI_MODE :sta with a route: how long to try joining at boot (within START_DELAY_S)
+MEMORY_PERIOD_MS = 30_000  # print the internal RAM left this often
+START_DELAY_S = 10.0       # with a route: start shuttling this long after boot (stop, an arrow or BOOT before it: stay)
+REBOOT_DELAY_MS = 200      # after the page's restart: its answer goes out first
 SENSE_BACKLOG = 4096       # X2 bytes kept while the slam VM's queue is full
 
 # ---------------------------------------------------------------- SLAM (host/slam/lib/rover_slam/config.rb)

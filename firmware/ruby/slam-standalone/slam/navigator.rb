@@ -24,6 +24,7 @@ class Navigator
   REPLAN_S = 2.0           # plan again this often while driving
   RETRY_S = 1.0            # and this often while blocked or without a path
   DWELL_S = 2.0            # wait this long at each end
+  ALIGN_DONE = 3.0 * Math::PI / 180 # go_home!: turn on the start until within this of its heading
 
   IDLE = 0
   PLANNING = 1
@@ -31,10 +32,13 @@ class Navigator
   BLOCKED = 3
   NO_PATH = 4
   DWELL = 5
-  STATE_NAMES = %w[idle planning driving blocked no_path arrived].freeze
+  ALIGNING = 6
+  STATE_NAMES = %w[idle planning driving blocked no_path arrived aligning].freeze
 
   attr_reader :state, :legs #: Integer
+  attr_reader :homes #: Integer
   attr_reader :start, :goal #: IntSlam::FPose
+  attr_writer :goal #: IntSlam::FPose
   attr_reader :v, :w #: Float
 
   #: (IntSlam::FPose, IntSlam::FPose) -> void
@@ -45,6 +49,8 @@ class Navigator
     @state = IDLE
     @to_goal = true
     @legs = 0
+    @homes = 0
+    @one_way = false
     @index = 0
     @turning = false
     @next_plan = 0.0
@@ -62,6 +68,17 @@ class Navigator
   #: (IntSlam::FPose) -> void
   def go!(pose)
     @to_goal = pose.distance(@goal) >= pose.distance(@start)
+    @one_way = false
+    @state = PLANNING
+    @has_path = false
+    @next_plan = 0.0
+  end
+
+  # Drive back to the start once, turn to face as it did there and stop
+  # (homes counts the times it got there)
+  def go_home!
+    @to_goal = false
+    @one_way = true
     @state = PLANNING
     @has_path = false
     @next_plan = 0.0
@@ -82,6 +99,7 @@ class Navigator
     @v = 0.0
     @w = 0.0
     return if @state == IDLE
+    return align(pose) if @state == ALIGNING
 
     if @state == DWELL
       return if now < @dwell_until
@@ -94,6 +112,11 @@ class Navigator
     target = @to_goal ? @goal : @start
     to_target = pose.distance(target)
     if to_target < GOAL_TOLERANCE_M
+      if @one_way
+        @state = ALIGNING
+        @has_path = false
+        return align(pose)
+      end
       @legs += 1
       @state = DWELL
       @dwell_until = now + DWELL_S
@@ -120,12 +143,29 @@ class Navigator
   def status
     return "idle" if @state == IDLE
     return "arrived (#{@legs} legs)" if @state == DWELL
+    return "aligning on the start" if @state == ALIGNING
 
     "#{STATE_NAMES[@state]} to #{@to_goal ? "goal" : "start"}" +
       (@has_path ? format(" (%.2f m path)", path_length) : "")
   end
 
   private
+
+  # Turn on the spot to the start's heading, then stop
+  #: (IntSlam::FPose) -> void
+  def align(pose)
+    err = IntSlam::FPose.wrap(@start.theta - pose.theta)
+    if err.abs < ALIGN_DONE
+      @state = IDLE
+      @homes += 1
+      return
+    end
+    w = 2.0 * err
+    w = TURN_RATE if w > TURN_RATE
+    w = -TURN_RATE if w < -TURN_RATE
+    w = (w < 0 ? -MIN_TURN_RATE : MIN_TURN_RATE) if w.abs < MIN_TURN_RATE
+    @w = w
+  end
 
   #: (IntSlam::FPose, IntSlam::FPose, Array[Integer], Array[Integer], IntSlam::Map, Float) -> void
   def replan(pose, target, xs, ys, map, now)

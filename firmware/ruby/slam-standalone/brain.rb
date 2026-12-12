@@ -4,15 +4,19 @@ require_relative "standalone_config"
 require_relative "slam/int_slam"
 require_relative "slam/x2_parser"
 require_relative "slam/navigator"
+require_relative "sense"
 
 # Everything the slam VM does, as host/slam's Session, Slam and
 # Navigator do it on the PC: parse the X2's bytes into rotations, run SLAM on
 # each with the odometry interpolated to the middle of the rotation, and
-# shuttle between the start and the goal. It is plain Ruby with no Task in
-# it, so sim/run.rb runs it in CRuby against a simulated rover.
+# drive as main.rb's mode says: shuttle between the start and the goal, go
+# back to the start, or leave the wheels to the browser. It is plain Ruby
+# with no Task in it, so sim/run.rb runs it in CRuby against a simulated rover.
 #
-#   brain = Brain.new(goal)        # goal: where to shuttle to, seen from the start
-#   brain.sense(t_ms, x, y, theta, running, bytes)   # every SENSE_PERIOD_MS
+# The map and the odometry start where the rover booted: that is the start.
+#
+#   brain = Brain.new
+#   brain.sense(t_ms, x, y, theta, mode, has_goal, goal, bytes)  # every SENSE_PERIOD_MS
 #   brain.command_due?(t_ms) and brain.v / brain.w   # every COMMAND_PERIOD_MS
 class Brain
   HISTORY = 64 # odometry samples kept for interpolation (about 1.3 s)
@@ -25,14 +29,14 @@ class Brain
   attr_reader :last_step_ms #: Float
   attr_reader :max_step_ms, :max_nav_ms #: Float
 
-  #: (IntSlam::FPose) -> void
-  def initialize(goal)
+  #: () -> void
+  def initialize
     @map = IntSlam::Map.new(res_mm: MAP_RES_MM, size_m: MAP_SIZE_M)
     @slam = IntSlam::Slam.new(@map, IntSlam::Matcher.new)
     @parser = X2Parser.new(@map, LIDAR_ANGLE_OFFSET_DEG, LIDAR_MIN_MM, LIDAR_MAX_MM)
     # the rover starts where it was taught from, facing the same way: the
     # start is the origin of the odometry and of the map
-    @nav = Navigator.new(IntSlam::FPose.new(0.0, 0.0, 0.0), goal)
+    @nav = Navigator.new(IntSlam::FPose.new(0.0, 0.0, 0.0), IntSlam::FPose.new(0.0, 0.0, 0.0))
     @ht = [0]
     @hx = [0.0]
     @hy = [0.0]
@@ -46,7 +50,8 @@ class Brain
     @ys = [0]
     @xs.clear
     @ys.clear
-    @running = false
+    @mode = Sense::MANUAL
+    @has_goal = false
     @next_command = 0
     @v = 0.0
     @w = 0.0
@@ -55,16 +60,23 @@ class Brain
     @max_nav_ms = 0.0
   end
 
-  # The odometry at t_ms and the X2's bytes since the last call. running:
-  # whether BOOT has started the shuttle.
-  #: (Integer, Float, Float, Float, bool, String) -> void
-  def sense(t_ms, x, y, theta, running, bytes)
+  # The odometry at t_ms and the X2's bytes since the last call. mode: what
+  # to do (Sense::MANUAL, SHUTTLE, HOME); goal: where to shuttle to, seen
+  # from the start, when has_goal.
+  #: (Integer, Float, Float, Float, Integer, bool, IntSlam::FPose, String) -> void
+  def sense(t_ms, x, y, theta, mode, has_goal, goal, bytes)
     @odom = IntSlam::FPose.new(x, y, theta)
     remember(t_ms, x, y, theta)
-    if running != @running
-      @running = running
-      if running
+    g = @nav.goal
+    @nav.goal = goal if has_goal && (goal.x != g.x || goal.y != g.y || goal.theta != g.theta)
+    @has_goal = has_goal
+    mode = Sense::MANUAL if mode == Sense::SHUTTLE && !has_goal
+    if mode != @mode
+      @mode = mode
+      if mode == Sense::SHUTTLE
         @nav.go!(pose_now)
+      elsif mode == Sense::HOME
+        @nav.go_home!
       else
         @nav.stop!
       end
@@ -86,7 +98,7 @@ class Brain
     return false if t_ms < @next_command
 
     @next_command = t_ms + COMMAND_PERIOD_MS
-    if @running && @slam.started?
+    if @mode != Sense::MANUAL && @slam.started?
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @nav.update(pose_now, @xs, @ys, @map, t_ms / 1000.0)
       ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
@@ -98,6 +110,12 @@ class Brain
       @w = 0.0
     end
     true
+  end
+
+  # What the slam VM tells main.rb: the command and where the rover is
+  def report
+    p = pose_now
+    Sense.report(@v, @w, p.x, p.y, p.theta, @nav.state, @nav.legs, @nav.homes, @slam.started?)
   end
 
   # Where the rover is now: the last scan's pose moved on by the odometry since

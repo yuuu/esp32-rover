@@ -1,0 +1,239 @@
+# frozen_string_literal: true
+
+require_relative "standalone_config"
+require_relative "sense"
+
+# What the rover is meant to do, decided on main's side (core 0) from the
+# browser's requests, BOOT and the slam VM's reports. No hardware and no
+# socket in it: main.rb, Web and sim/web.rb drive it.
+#
+# Modes (Sense): MANUAL, the browser's arrows drive the wheels (stopped when
+# none came for CMD_TIMEOUT_MS); SHUTTLE, the slam VM's navigator shuttles
+# between the start and the goal; HOME, it drives back to the start once,
+# turns to face as there, and the mode falls back to MANUAL.
+#
+#   c = Controller.new(route)         # [x, y, theta] stored in the flash, or nil
+#   c.api(name, query, t)             # a browser request: the state as JSON, "" if unknown
+#   c.report(str, t)                  # the slam VM's report (:command)
+#   c.tick(t); c.commanded?(t) and c.wheels(t)   # every control period: the velocity to drive
+#   c.take_save / take_forget / take_restart   # what main.rb must do in the flash or the chip
+class Controller
+  # the navigator's states (slam/navigator.rb's STATE_NAMES; the slam VM's file, not loaded here)
+  NAV_STATES = %w[idle planning driving blocked no_path arrived aligning].freeze
+  MODE_NAMES = %w[manual shuttle home].freeze
+
+  attr_reader :mode #: Integer
+  attr_reader :gx, :gy, :gtheta #: Float
+
+  #: (Array[Float]?) -> void
+  def initialize(route)
+    @mode = Sense::MANUAL
+    @has_goal = !route.nil?
+    @gx = 0.0
+    @gy = 0.0
+    @gtheta = 0.0
+    unless route.nil?
+      @gx = route[0]
+      @gy = route[1]
+      @gtheta = route[2]
+    end
+    @cmd_v = 0.0
+    @cmd_w = 0.0
+    @cmd_at = -1.0
+    # the slam VM's last report
+    @v = 0.0
+    @w = 0.0
+    @px = 0.0
+    @py = 0.0
+    @ptheta = 0.0
+    @nav = 0
+    @legs = 0
+    @homes = 0
+    @started = false
+    @report_at = -1.0
+    @homes_asked = 0
+    @autostart_at = -1.0
+    @save = false
+    @forget = false
+    @restart = false
+  end
+
+  def has_goal? = @has_goal
+
+  # Start shuttling at t, unless something else is asked first
+  #: (Float) -> void
+  def autostart(t)
+    @autostart_at = t if @has_goal
+  end
+
+  # A request from the browser: /api/<name>?<query>. Answers the state as
+  # JSON, or "" for no such request.
+  #: (String, String, Float) -> String
+  def api(name, query, t)
+    case name
+    when "state"
+      nil
+    when "cmd" # d=f|b|l|r|s: drive by hand, taking over from the navigator
+      @autostart_at = -1.0
+      @mode = Sense::MANUAL
+      @cmd_v = 0.0
+      @cmd_w = 0.0
+      d = param(query, "d")
+      @cmd_v = MANUAL_SPEED if d == "f"
+      @cmd_v = -MANUAL_BACK_SPEED if d == "b"
+      @cmd_w = MANUAL_TURN_RATE if d == "l"
+      @cmd_w = -MANUAL_TURN_RATE if d == "r"
+      @cmd_at = t
+    when "goal" # the goal is where the rover is now
+      if @started
+        @gx = @px
+        @gy = @py
+        @gtheta = @ptheta
+        @has_goal = true
+        @save = true
+        puts format("Goal set at (%.3f, %.3f) m, %.0f deg from the start", @gx, @gy, @gtheta * 180 / Math::PI)
+      end
+    when "home"
+      @autostart_at = -1.0
+      @homes_asked = @homes
+      @mode = Sense::HOME
+      puts "Going back to the start"
+    when "start"
+      @autostart_at = -1.0
+      if @has_goal
+        @mode = Sense::SHUTTLE
+        puts "Shuttling"
+      end
+    when "stop"
+      stop
+    when "forget"
+      stop
+      @has_goal = false
+      @forget = true
+    when "restart"
+      stop
+      @restart = true
+    else
+      return ""
+    end
+    state(t)
+  end
+
+  # The state, as the page reads it
+  #: (Float) -> String
+  def state(t)
+    auto = @autostart_at >= 0 ? @autostart_at - t : -1.0
+    auto = 0.0 if @autostart_at >= 0 && auto < 0
+    format('{"mode":"%s","goal":%s,"gx":%.3f,"gy":%.3f,"gtheta":%.3f,"x":%.3f,"y":%.3f,"theta":%.3f,' \
+           '"slam":%s,"nav":"%s","legs":%d,"autostart":%.1f,"link":%s}',
+           MODE_NAMES[@mode], @has_goal ? "true" : "false", @gx, @gy, @gtheta, @px, @py, @ptheta,
+           @started ? "true" : "false", NAV_STATES[@nav], @legs, auto, fresh_report?(t) ? "true" : "false")
+  end
+
+  # BOOT clicked: start or stop shuttling
+  #: (Float) -> void
+  def click(t)
+    if @mode == Sense::MANUAL && @autostart_at < 0
+      api("start", "", t)
+    else
+      stop
+      puts "Stopped (BOOT starts again)"
+    end
+  end
+
+  # BOOT held: forget the route
+  def long_press
+    api("forget", "", 0.0)
+  end
+
+  # The slam VM's report (Sense.report)
+  #: (String, Float) -> void
+  def report(str, t)
+    r = Sense.decode_report(str)
+    @v = r[0].to_f
+    @w = r[1].to_f
+    @px = r[2].to_f
+    @py = r[3].to_f
+    @ptheta = r[4].to_f
+    @nav = r[5].to_i
+    @legs = r[6].to_i
+    @homes = r[7].to_i
+    @started = (r[8].to_i & Sense::STARTED) != 0
+    @report_at = t
+  end
+
+  #: (Float) -> void
+  def tick(t)
+    if @autostart_at >= 0 && t >= @autostart_at
+      @autostart_at = -1.0
+      api("start", "", t)
+    end
+    if @mode == Sense::HOME && @homes != @homes_asked
+      @mode = Sense::MANUAL
+      @cmd_at = -1.0
+      puts "Back on the start"
+    end
+  end
+
+  # Whether something drives the wheels now: a fresh command from the
+  # browser in MANUAL, from the navigator otherwise. If not, main.rb brakes
+  #: (Float) -> bool
+  def commanded?(t)
+    return @cmd_at >= 0 && t - @cmd_at < CMD_TIMEOUT_MS / 1000.0 if @mode == Sense::MANUAL
+
+    fresh_report?(t)
+  end
+
+  # The velocity to drive, [v, w], while commanded?
+  #: (Float) -> Array[Float]
+  def wheels(t)
+    @mode == Sense::MANUAL ? [@cmd_v, @cmd_w] : [@v, @w]
+  end
+
+  # Whether the slam VM reported within CMD_TIMEOUT_MS
+  #: (Float) -> bool
+  def fresh_report?(t) = @report_at >= 0 && t - @report_at < CMD_TIMEOUT_MS / 1000.0
+
+  # Whether the goal was set since the last call (main.rb stores it)
+  def take_save
+    s = @save
+    @save = false
+    s
+  end
+
+  # Whether the route was forgotten since the last call (main.rb clears it)
+  def take_forget
+    f = @forget
+    @forget = false
+    f
+  end
+
+  # Whether a restart was asked since the last call
+  def take_restart
+    r = @restart
+    @restart = false
+    r
+  end
+
+  private
+
+  def stop
+    @autostart_at = -1.0
+    @mode = Sense::MANUAL
+    @cmd_at = -1.0
+  end
+
+  # The value of key in a query string ("a=1&b=2"), or ""
+  #: (String, String) -> String
+  def param(query, key)
+    pairs = query.split("&")
+    k = 0
+    while k < pairs.size
+      kv = pairs[k]
+      i = kv.index("=")
+      return kv[i + 1, kv.size - i - 1] if !i.nil? && kv[0, i] == key
+      k += 1
+    end
+    ""
+  end
+end
