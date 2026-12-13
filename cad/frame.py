@@ -299,13 +299,6 @@ def make_caster(cx):
     return h.cut(cuts).removeSplitter()
 
 
-# ================================================================ Caster ball (separate part)
-def make_ball(cx):
-    # Printed stand-in for the caster ball, so the rover can be built from the STLs alone.
-    # Printed as a plain sphere: it needs supports under it, and sanding helps it roll
-    return Part.makeSphere(BALL_D / 2, V(cx, 0, BALL_Z))
-
-
 # ================================================================ Flashing stand (separate tool)
 def make_stand():
     # Built in assembly coordinates: the wall tops touch the base bottom (Z=BASE_Z)
@@ -491,6 +484,8 @@ def ref_parts():
     head = cyl(LIDAR_HEAD_D / 2, LIDAR_H - 19, 0, 0, lz + 19)
     lmotor = cyl(7, 17 - LIDAR_MOTOR_GAP, 44, 0, lz + LIDAR_MOTOR_GAP)
     refs["LiDAR_X2"] = head.fuse(legs + [plate, lmotor])
+    for x in (CASTER_X, -CASTER_X):
+        refs["Ball_%d" % x] = Part.makeSphere(BALL_D / 2, V(x, 0, BALL_Z))
     return refs
 
 
@@ -509,8 +504,6 @@ def main():
     printed_assy["Wheel_R"] = place_wheel(wheel, -1)
     printed_assy["Caster_F"] = make_caster(CASTER_X)
     printed_assy["Caster_B"] = make_caster(-CASTER_X)
-    printed_assy["Ball_F"] = make_ball(CASTER_X)
-    printed_assy["Ball_B"] = make_ball(-CASTER_X)
 
     grp_p = doc.addObject("App::DocumentObjectGroup", "Printed")
     grp_r = doc.addObject("App::DocumentObjectGroup", "Reference")
@@ -557,10 +550,6 @@ def main():
     c = make_caster(0)
     c.translate(V(0, 0, -c.BoundBox.ZMin))
     Mesh.Mesh(c.tessellate(0.02)).write(os.path.join(stl_dir, "Caster_x2.stl"))
-    # Caster ball: a sphere has no flat face, so it simply sits on the bed
-    b = make_ball(0)
-    b.translate(V(0, 0, -b.BoundBox.ZMin))
-    Mesh.Mesh(b.tessellate(0.01)).write(os.path.join(stl_dir, "Ball_x2.stl"))
 
     # Stand: floor down
     st = stand.copy()
