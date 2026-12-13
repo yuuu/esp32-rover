@@ -21,41 +21,42 @@ two ways, set by `WIFI_MODE` in `config.rb`:
 - `:sta`: the rover joins your network (`WIFI_SSID`, `WIFI_PASSWORD`) and prints its address at boot:
   open `http://<that address>/`. There is no captive portal on someone else's network.
 
-The page has a sketch of the start (green), the goal (red), the rover (blue) and where it went,
+The page has a sketch of SLAM's map (walls dark, the floor it has seen light, sent every 2 s in
+9 cm cells), the start (green), the goal (red), the rover (blue) and where it went,
 arrows that drive the rover while held (0.15 m/s, 0.8 rad/s; it stops when the finger leaves or
-no command came for 0.5 s), and these buttons:
+no command came for 0.5 s), and three buttons:
 
 | | |
 |---|---|
-| ゴールをここに設定 (set the goal here) | store where the rover is now (in the map) in the flash, as the goal |
-| スタートへ戻る (back to the start) | drive back to the start, turn to face as there, and stop |
-| 往復開始 (start shuttling) | shuttle between the start and the goal, waiting 2 s at each end |
-| 停止 (stop) | stop; the arrows drive again |
-| ルートを消す (forget the route) | clear the goal from the flash |
-| 再起動 (restart) | restart the rover (put it on the start first, facing as when taught) |
+| Reset start position | make where the rover is now the start (in the same map, no restart) and clear the goal from the flash |
+| Set goal position | store where the rover is now (in the map) in the flash, as the goal |
+| Start auto driving | shuttle between the start and the goal, waiting 2 s at each end, first to whichever is farther. While it drives (or counts down to it after boot) the button reads **Stop auto driving** and stops it |
 
-Pressing an arrow while the rover shuttles or goes home takes over from it.
+The first two ask for a second tap ("Tap again to confirm"; Set goal position only when it replaces a
+goal) instead of a dialog, which a phone's captive-portal sheet may not show, and say what they did
+below the buttons. Pressing an arrow while the rover drives by itself takes over from it.
 
-1. **Teach.** Put the rover where the start should be and power it up (or reset it). Join the
-   access point, drive the rover to the goal with the arrows, and press ゴールをここに設定. Then
-   スタートへ戻る brings it back (in the simulation within 6 cm and 2°), and 往復開始
-   runs it at once.
+1. **Teach.** Drive the rover where the start should be and press Reset start position (or power
+   it up there: it boots with the start where it stands). Join the access point, drive the rover to the goal with the arrows, and press Set
+   goal position. Start auto driving then runs it at once, back to the start first.
 2. **Run** (no phone needed). With a route stored the rover **starts shuttling 10 s after boot**, so
-   a reset or power-up on the start point (facing as when taught) runs it. 停止, an arrow or BOOT
-   within those 10 s keeps it still; BOOT stops and starts it. It plans around what its map shows, stops for
-   anything close ahead and plans again.
-3. **Teach again.** ルートを消す (or hold BOOT for 3 s), then drive to the new goal and set it.
+   a reset or power-up on the start point (facing as when taught) runs it. Stop auto driving, an
+   arrow or BOOT within those 10 s keeps it still; BOOT stops and starts it. It plans around what
+   its map shows, stops for anything close ahead and plans again.
+3. **Teach again.** Reset start position where the new start should be (or hold BOOT for 3 s to
+   clear the goal and keep the start), then drive to the new goal and set it.
 
-The map is built anew on every boot, from where the rover is: **that place is the start**, and the
-rover finds the goal only because it starts where and how it was taught. Put it back the same way
-each time.
+The map is built anew on every boot, from where the rover is: **that place is the start**. The
+flash keeps the goal as seen from the start, so the rover finds it only because it starts where and
+how it was taught (where Reset start position was last pressed). Put it back the same way each time.
 
 ## How it runs
 ```
 core 0  main.rb        10 ms wheel control, BOOT, the X2's UART, the page (Web) and the DNS
-                       answers; every 20 ms the odometry, the mode and the goal and the X2's bytes
+                       answers; every 20 ms the odometry, the mode, the start and the goal and the X2's bytes
                        go to :sense; the slam VM's reports on :command drive the wheels when it
-                       drives (stopped when none came for 500 ms)
+                       drives (stopped when none came for 500 ms); a coarse map for the page
+                       comes on :map every 2 s
 core 1  tasks/slam.rb  Brain: parses the X2 (X2Parser), runs SLAM on each rotation
                        (IntSlam::Slam), plans (Planner) and follows the path (Navigator);
                        a report (command and pose) every 100 ms
@@ -72,7 +73,7 @@ that it goes out in one write.
 | File | |
 |---|---|
 | `main.rb` | boot, Wi-Fi, and the core 0 loop |
-| `controller.rb` | the mode (by hand, shuttling, going home) and the page's API, with no hardware or socket in it |
+| `controller.rb` | the mode (by hand, shuttling, going home: `sim/run.rb --teach` uses it) and the page's API, with no hardware or socket in it |
 | `web.rb` | `Web`, the HTTP server (the page and `/api/...`, the captive portal's redirect), and `Dns` |
 | `page.rb` | the page, in one String |
 | `tasks/slam.rb` | the slam VM's loop |
@@ -80,7 +81,7 @@ that it goes out in one write.
 | `slam/int_slam.rb` | the map, scan matcher and SLAM in Integers (from `ruby/slam-bench`). The files under `slam/` are the algorithms alone, with no project setting in them |
 | `slam/x2_parser.rb` | the X2's packets into robot-frame points, in Integers, with lookup tables |
 | `slam/planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
-| `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles |
+| `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `standalone_config.rb` | the parameters |
@@ -93,7 +94,7 @@ From the rover package it takes `require "rover"` (the hardware, wheels and BOOT
 `bin/rover drive`, `status` and `teach` are for the other firmware.
 
 ## Building
-It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages, `Machine.reset`,
+It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages,
 `Network::WiFi::AccessPoint`, `TCPServer`,
 and `spin.toml`'s path dependencies on Spinel's `-I`), with its image built from the Spinel commit
 its `.spinel-version` names (`rake image` after checking that commit out: an image from an older
@@ -145,9 +146,9 @@ ruby sim/run.rb --teach --seconds 150  # drive there with the arrows, set the go
 ```
 
 It prints how close the rover really came to each end. With the defaults: 4 legs in 105 s,
-4 to 6 cm from each end, never closer than 18 cm to a wall, the SLAM pose 1 cm from the truth.
-With `--teach` the goal is set 2 mm from where the rover really is, it comes home within 6 cm
-and 1.3°, and shuttles 3 legs within 6 cm.
+0.2 to 1.1 cm from each end, never closer than 19 cm to a wall, the SLAM pose 1 cm from the truth.
+With `--teach` the goal is set 2 mm from where the rover really is, it comes home within 7 mm
+and 1.6°, and shuttles 3 legs within 1.1 cm.
 
 `sim/web.rb` serves the page against the simulated rover in real time, to try the page in a
 desktop browser (no captive portal there):
@@ -157,4 +158,5 @@ ruby sim/web.rb                      # then open http://localhost:8080/
 ruby sim/web.rb --route 2.3,1.5      # booted with a route stored: shuttles after 10 s
 ```
 
-(host/slam's `bin/rover simulate --goal 2.3,1.5` gives the same: 4.7 to 5.7 cm, 18 cm.)
+(host/slam's `bin/rover simulate --goal 2.3,1.5` stops 5 cm short instead: its navigator has no
+final approach.)

@@ -99,10 +99,12 @@ end
   if (k % (SENSE_PERIOD_MS / 10)).zero?
     # through the same message main.rb sends, so its rounding counts too
     msg = Sense::Message.new(Sense.encode(t_ms, *odom, controller.mode, controller.has_goal?,
+                                          controller.sx, controller.sy, controller.stheta,
                                           controller.gx, controller.gy, controller.gtheta, bytes))
     bytes = "".b
     scans = brain.slam.scans
     brain.sense(msg.t_ms, msg.x, msg.y, msg.theta, msg.mode, msg.has_goal?,
+                IntSlam::FPose.new(msg.sx, msg.sy, msg.stheta),
                 IntSlam::FPose.new(msg.gx, msg.gy, msg.gtheta), msg.bytes)
     step_ms << brain.last_step_ms if brain.slam.scans > scans
     controller.report(brain.report, t) if brain.command_due?(t_ms)

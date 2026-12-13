@@ -6,12 +6,13 @@
 # (WIFI_MODE = :ap in config.rb: join AP_SSID and the phone opens the page by
 # itself, a captive portal; the rover is http://192.168.4.1/) or by joining
 # a network (:sta: open the address it prints). The page's arrows drive it,
-# "set the goal" stores where it is in the flash, and it can go back to the
-# start or shuttle between the two.
+# "Set goal position" stores where it is in the flash, "Start auto driving"
+# shuttles between the start and the goal, and "Reset start position" makes
+# where it is the start (and forgets the goal).
 #
 # The map is built anew on every boot from where the rover is: that is the
 # start. With a route stored it starts shuttling START_DELAY_S after boot
-# (停止 or an arrow on the page, or BOOT, before then keeps it still), so it must be put back on
+# ("Stop auto driving" or an arrow on the page, or BOOT, before then keeps it still), so it must be put back on
 # the start, facing as when it was taught. BOOT stops and starts the
 # shuttle; holding BOOT for LONG_PRESS_S forgets the route.
 #
@@ -24,7 +25,6 @@
 #   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
 require "task"
 require "network"
-require "machine"
 require "memory"
 require "socket"
 require "rover"
@@ -110,6 +110,7 @@ booted = now
 # objects fill it up (see ../slam-bench).
 sense_q = Task::Queue.new(:sense, 16)
 command_q = Task::Queue.new(:command, 4)
+map_q = Task::Queue.new(:map, 1)
 Task.new(:slam, core: SLAM_CORE, stack_size: 32 * 1024)
 internal_ram("with the slam VM")
 puts route.nil? ? "No route stored: drive the rover to the goal from the page and set it there" : "Route: #{Route.describe(route)}"
@@ -143,7 +144,7 @@ end
 unless route.nil?
   controller.autostart(booted + START_DELAY_S)
   puts "Shuttling by itself #{START_DELAY_S.to_i} s after boot: the rover must be on the start point, facing " \
-       "as when it was taught. The page's stop or arrows, or BOOT, before then keep it still; BOOT stops and starts; hold it " \
+       "as when it was taught. The page's Stop auto driving or arrows, or BOOT, before then keep it still; BOOT stops and starts; hold it " \
        "#{LONG_PRESS_S.to_i} s to forget the route."
 end
 
@@ -184,20 +185,18 @@ loop do
   while (c = command_q.pop(timeout: 0))
     controller.report(c, t)
   end
+  if (mj = map_q.pop(timeout: 0))
+    controller.map = mj
+  end
   controller.tick(t)
   if controller.take_save
-    Route.save(controller.gx, controller.gy, controller.gtheta)
-    puts "Route stored"
+    r = controller.route
+    Route.save(r[0], r[1], r[2])
+    puts "Route stored: #{Route.describe(r)}"
   end
   if controller.take_forget
     Route.clear
-    puts "Route forgotten: drive to a new goal and set it (the start stays where the rover booted)"
-  end
-  if controller.take_restart
-    drive.stop
-    puts "Restarting at the page's request"
-    sleep REBOOT_DELAY_MS / 1000.0
-    Machine.reset
+    puts "Route forgotten: drive to a new goal and set it"
   end
 
   # internal RAM is what runs short (Wi-Fi and FreeRTOS need it): watch it
@@ -214,6 +213,7 @@ loop do
     pending << lidar.take_all
     o = drive.odometry
     msg = Sense.encode(t_ms, o.x, o.y, o.theta, controller.mode, controller.has_goal?,
+                       controller.sx, controller.sy, controller.stheta,
                        controller.gx, controller.gy, controller.gtheta, pending)
     if sense_q.push(msg, timeout: 0)
       pending = "".b

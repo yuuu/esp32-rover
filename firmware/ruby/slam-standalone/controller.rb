@@ -12,22 +12,33 @@ require_relative "sense"
 # between the start and the goal; HOME, it drives back to the start once,
 # turns to face as there, and the mode falls back to MANUAL.
 #
+# The start and the goal are poses in the map, which is built from where the
+# rover booted: the start is there until the page moves it to where the
+# rover is. The flash keeps the goal as seen from the start (route), so the
+# rover runs it after being put back on the start, facing the same way.
+#
 #   c = Controller.new(route)         # [x, y, theta] stored in the flash, or nil
 #   c.api(name, query, t)             # a browser request: the state as JSON, "" if unknown
 #   c.report(str, t)                  # the slam VM's report (:command)
+#   c.map = json                      # the slam VM's map for the page (:map), /api/map
 #   c.tick(t); c.commanded?(t) and c.wheels(t)   # every control period: the velocity to drive
-#   c.take_save / take_forget / take_restart   # what main.rb must do in the flash or the chip
+#   c.take_save and c.route / take_forget   # what main.rb must do in the flash
 class Controller
   # the navigator's states (slam/navigator.rb's STATE_NAMES; the slam VM's file, not loaded here)
   NAV_STATES = %w[idle planning driving blocked no_path arrived aligning].freeze
   MODE_NAMES = %w[manual shuttle home].freeze
 
   attr_reader :mode #: Integer
+  attr_writer :map #: String
+  attr_reader :sx, :sy, :stheta #: Float
   attr_reader :gx, :gy, :gtheta #: Float
 
   #: (Array[Float]?) -> void
   def initialize(route)
     @mode = Sense::MANUAL
+    @sx = 0.0
+    @sy = 0.0
+    @stheta = 0.0
     @has_goal = !route.nil?
     @gx = 0.0
     @gy = 0.0
@@ -55,7 +66,7 @@ class Controller
     @autostart_at = -1.0
     @save = false
     @forget = false
-    @restart = false
+    @map = '{"w":0}'
   end
 
   def has_goal? = @has_goal
@@ -73,6 +84,8 @@ class Controller
     case name
     when "state"
       nil
+    when "map"
+      return @map
     when "cmd" # d=f|b|l|r|s: drive by hand, taking over from the navigator
       @autostart_at = -1.0
       @mode = Sense::MANUAL
@@ -91,7 +104,7 @@ class Controller
         @gtheta = @ptheta
         @has_goal = true
         @save = true
-        puts format("Goal set at (%.3f, %.3f) m, %.0f deg from the start", @gx, @gy, @gtheta * 180 / Math::PI)
+        puts format("Goal set at (%.3f, %.3f) m, %.0f deg in the map", @gx, @gy, @gtheta * 180 / Math::PI)
       end
     when "home"
       @autostart_at = -1.0
@@ -106,13 +119,14 @@ class Controller
       end
     when "stop"
       stop
-    when "forget"
-      stop
-      @has_goal = false
-      @forget = true
-    when "restart"
-      stop
-      @restart = true
+    when "reset" # the start is where the rover is now; the goal is forgotten
+      if @started
+        forget
+        @sx = @px
+        @sy = @py
+        @stheta = @ptheta
+        puts format("Start moved to (%.3f, %.3f) m, %.0f deg in the map", @sx, @sy, @stheta * 180 / Math::PI)
+      end
     else
       return ""
     end
@@ -124,9 +138,9 @@ class Controller
   def state(t)
     auto = @autostart_at >= 0 ? @autostart_at - t : -1.0
     auto = 0.0 if @autostart_at >= 0 && auto < 0
-    format('{"mode":"%s","goal":%s,"gx":%.3f,"gy":%.3f,"gtheta":%.3f,"x":%.3f,"y":%.3f,"theta":%.3f,' \
-           '"slam":%s,"nav":"%s","legs":%d,"autostart":%.1f,"link":%s}',
-           MODE_NAMES[@mode], @has_goal ? "true" : "false", @gx, @gy, @gtheta, @px, @py, @ptheta,
+    format('{"mode":"%s","sx":%.3f,"sy":%.3f,"stheta":%.3f,"goal":%s,"gx":%.3f,"gy":%.3f,"gtheta":%.3f,' \
+           '"x":%.3f,"y":%.3f,"theta":%.3f,"slam":%s,"nav":"%s","legs":%d,"autostart":%.1f,"link":%s}',
+           MODE_NAMES[@mode], @sx, @sy, @stheta, @has_goal ? "true" : "false", @gx, @gy, @gtheta, @px, @py, @ptheta,
            @started ? "true" : "false", NAV_STATES[@nav], @legs, auto, fresh_report?(t) ? "true" : "false")
   end
 
@@ -143,7 +157,7 @@ class Controller
 
   # BOOT held: forget the route
   def long_press
-    api("forget", "", 0.0)
+    forget
   end
 
   # The slam VM's report (Sense.report)
@@ -208,11 +222,15 @@ class Controller
     f
   end
 
-  # Whether a restart was asked since the last call
-  def take_restart
-    r = @restart
-    @restart = false
-    r
+  # The goal as seen from the start, [x, y, theta]: what the flash keeps
+  #: () -> Array[Float]
+  def route
+    dx = @gx - @sx
+    dy = @gy - @sy
+    c = Math.cos(@stheta)
+    s = Math.sin(@stheta)
+    th = @gtheta - @stheta
+    [c * dx + s * dy, c * dy - s * dx, Math.atan2(Math.sin(th), Math.cos(th))]
   end
 
   private
@@ -221,6 +239,12 @@ class Controller
     @autostart_at = -1.0
     @mode = Sense::MANUAL
     @cmd_at = -1.0
+  end
+
+  def forget
+    stop
+    @has_goal = false
+    @forget = true
   end
 
   # The value of key in a query string ("a=1&b=2"), or ""

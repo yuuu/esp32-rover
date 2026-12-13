@@ -24,8 +24,10 @@ LONG_PRESS_S = 3.0         # holding BOOT this long forgets the route (back to t
 WIFI_WAIT_S = 8            # WIFI_MODE :sta with a route: how long to try joining at boot (within START_DELAY_S)
 MEMORY_PERIOD_MS = 30_000  # print the internal RAM left this often
 START_DELAY_S = 10.0       # with a route: start shuttling this long after boot (stop, an arrow or BOOT before it: stay)
-REBOOT_DELAY_MS = 200      # after the page's restart: its answer goes out first
 SENSE_BACKLOG = 4096       # X2 bytes kept while the slam VM's queue is full
+MAP_PERIOD_MS = 2000       # the map for the page this often
+MAP_VIEW_FACTOR = 3        # its cells: this many map cells a side at least (9 cm)
+MAP_VIEW_CELLS = 4096      # and at most this many (2 KB of hex): bigger cells for a bigger map
 
 # ---------------------------------------------------------------- SLAM (host/slam/lib/rover_slam/config.rb)
 MAP_SIZE_M = 16.0          # the map, centred on the start point, at 3 cm

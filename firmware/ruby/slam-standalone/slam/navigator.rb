@@ -16,7 +16,10 @@ class Navigator
   MIN_SPEED = 0.05         # [m/s] at least while driving
   SLOW_DOWN_M = 0.30       # slow down within this of the target
   LOOKAHEAD_M = 0.25
-  GOAL_TOLERANCE_M = 0.05
+  FINAL_M = 0.15           # the last stretch: face the point, creep straight at it,
+  FINAL_FACE = 10.0 * Math::PI / 180 # (facing it within this)
+  FINAL_LEAVE_M = 0.20     # (until farther than this again)
+  ARRIVE_M = 0.003         # and stop when it is no longer ahead, or this close
   TURN_ON_SPOT = 45.0 * Math::PI / 180 # turn on the spot when the path is this far off the heading
   TURN_DONE = 15.0 * Math::PI / 180    # until it is within this
   STOP_DISTANCE_M = 0.25   # stop for anything this close ahead (from the centre)
@@ -38,7 +41,7 @@ class Navigator
   attr_reader :state, :legs #: Integer
   attr_reader :homes #: Integer
   attr_reader :start, :goal #: IntSlam::FPose
-  attr_writer :goal #: IntSlam::FPose
+  attr_writer :start, :goal #: IntSlam::FPose
   attr_reader :v, :w #: Float
 
   #: (IntSlam::FPose, IntSlam::FPose) -> void
@@ -53,6 +56,7 @@ class Navigator
     @one_way = false
     @index = 0
     @turning = false
+    @final = false
     @next_plan = 0.0
     @dwell_until = 0.0
     @has_path = false
@@ -69,6 +73,7 @@ class Navigator
   def go!(pose)
     @to_goal = pose.distance(@goal) >= pose.distance(@start)
     @one_way = false
+    @final = false
     @state = PLANNING
     @has_path = false
     @next_plan = 0.0
@@ -79,6 +84,7 @@ class Navigator
   def go_home!
     @to_goal = false
     @one_way = true
+    @final = false
     @state = PLANNING
     @has_path = false
     @next_plan = 0.0
@@ -88,6 +94,7 @@ class Navigator
     @state = IDLE
     @has_path = false
     @turning = false
+    @final = false
     @v = 0.0
     @w = 0.0
   end
@@ -107,11 +114,13 @@ class Navigator
       @to_goal = !@to_goal
       @state = PLANNING
       @has_path = false
+      @final = false
     end
 
     target = @to_goal ? @goal : @start
     to_target = pose.distance(target)
-    if to_target < GOAL_TOLERANCE_M
+    if arrived?(pose, target, to_target)
+      @final = false
       if @one_way
         @state = ALIGNING
         @has_path = false
@@ -121,6 +130,19 @@ class Navigator
       @state = DWELL
       @dwell_until = now + DWELL_S
       @has_path = false
+      return
+    end
+
+    @final = false if to_target > FINAL_LEAVE_M
+    if to_target < FINAL_M || @final
+      v, w = close_in(pose, target, to_target)
+      if v > 0.0 && blocked?(xs, ys, map, to_target + 0.08)
+        @state = BLOCKED
+        return
+      end
+      @state = DRIVING
+      @v = v
+      @w = w
       return
     end
 
@@ -150,6 +172,36 @@ class Navigator
   end
 
   private
+
+  # On the point: right on it, or, once creeping at it, no longer ahead
+  # (reached, or passed by what one command moves)
+  #: (IntSlam::FPose, IntSlam::FPose, Float) -> bool
+  def arrived?(pose, target, to_target)
+    return true if to_target < ARRIVE_M
+    return false unless @final
+
+    (target.x - pose.x) * Math.cos(pose.theta) + (target.y - pose.y) * Math.sin(pose.theta) <= 0.0
+  end
+
+  # The last stretch, with no planning (the planner's cells are 3 cm): turn
+  # on the spot to face the point, then creep straight at it. Answers [v, w]
+  #: (IntSlam::FPose, IntSlam::FPose, Float) -> Array[Float]
+  def close_in(pose, target, to_target)
+    alpha = IntSlam::FPose.wrap(Math.atan2(target.y - pose.y, target.x - pose.x) - pose.theta)
+    @final = true if alpha.abs < FINAL_FACE
+    unless @final
+      w = 2.0 * alpha
+      w = TURN_RATE if w > TURN_RATE
+      w = -TURN_RATE if w < -TURN_RATE
+      w = (w < 0 ? -MIN_TURN_RATE : MIN_TURN_RATE) if w.abs < MIN_TURN_RATE
+      return [0.0, w]
+    end
+    # steer a little while it is far enough for the bearing to mean something
+    w = to_target > 0.03 ? 2.0 * alpha : 0.0
+    w = 0.5 if w > 0.5
+    w = -0.5 if w < -0.5
+    [MIN_SPEED, w]
+  end
 
   # Turn on the spot to the start's heading, then stop
   #: (IntSlam::FPose) -> void

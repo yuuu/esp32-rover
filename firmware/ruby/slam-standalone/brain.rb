@@ -13,13 +13,16 @@ require_relative "sense"
 # back to the start, or leave the wheels to the browser. It is plain Ruby
 # with no Task in it, so sim/run.rb runs it in CRuby against a simulated rover.
 #
-# The map and the odometry start where the rover booted: that is the start.
+# The map and the odometry start where the rover booted, and so does the
+# start until the page moves it (main.rb sends where it is, in the map).
 #
 #   brain = Brain.new
-#   brain.sense(t_ms, x, y, theta, mode, has_goal, goal, bytes)  # every SENSE_PERIOD_MS
+#   brain.sense(t_ms, x, y, theta, mode, has_goal, start, goal, bytes)  # every SENSE_PERIOD_MS
 #   brain.command_due?(t_ms) and brain.v / brain.w   # every COMMAND_PERIOD_MS
+#   brain.map_json                                   # the map, coarse, for the page
 class Brain
   HISTORY = 64 # odometry samples kept for interpolation (about 1.3 s)
+  HEX = "0123456789abcdef"
 
   attr_reader :slam #: IntSlam::Slam
   attr_reader :nav #: Navigator
@@ -61,12 +64,14 @@ class Brain
   end
 
   # The odometry at t_ms and the X2's bytes since the last call. mode: what
-  # to do (Sense::MANUAL, SHUTTLE, HOME); goal: where to shuttle to, seen
-  # from the start, when has_goal.
-  #: (Integer, Float, Float, Float, Integer, bool, IntSlam::FPose, String) -> void
-  def sense(t_ms, x, y, theta, mode, has_goal, goal, bytes)
+  # to do (Sense::MANUAL, SHUTTLE, HOME); start and goal: the two ends, in
+  # the map (the goal only when has_goal).
+  #: (Integer, Float, Float, Float, Integer, bool, IntSlam::FPose, IntSlam::FPose, String) -> void
+  def sense(t_ms, x, y, theta, mode, has_goal, start, goal, bytes)
     @odom = IntSlam::FPose.new(x, y, theta)
     remember(t_ms, x, y, theta)
+    s = @nav.start
+    @nav.start = start if start.x != s.x || start.y != s.y || start.theta != s.theta
     g = @nav.goal
     @nav.goal = goal if has_goal && (goal.x != g.x || goal.y != g.y || goal.theta != g.theta)
     @has_goal = has_goal
@@ -116,6 +121,53 @@ class Brain
   def report
     p = pose_now
     Sense.report(@v, @w, p.x, p.y, p.theta, @nav.state, @nav.legs, @nav.homes, @slam.started?)
+  end
+
+  # The part of the map seen so far, for the page: cells of f map cells a
+  # side, f at least MAP_VIEW_FACTOR and large enough for MAP_VIEW_CELLS at
+  # most. Each is 0 (unknown), 1 (free) or 2 (a wall: any of its map cells),
+  # two to a hex digit (first * 4 + second), row by row from (x0, y0), the
+  # corner at the least x and y. x along a row, y down the rows; metres.
+  #: () -> String
+  def map_json
+    m = @map
+    return '{"w":0}' if m.empty?
+
+    w0 = m.i1 - m.i0 + 1
+    h0 = m.j1 - m.j0 + 1
+    f = MAP_VIEW_FACTOR
+    f += 1 while ((w0 + f - 1) / f) * ((h0 + f - 1) / f) > MAP_VIEW_CELLS
+    w = (w0 + f - 1) / f
+    h = (h0 + f - 1) / f
+    n = w * h
+    cells = Array.new(n, 0)
+    lo = m.log_odds
+    size = m.size
+    j = m.j0
+    while j <= m.j1
+      row = ((j - m.j0) / f) * w
+      i = m.i0
+      while i <= m.i1
+        v = lo.getbyte(j * size + i) - 128
+        if v != 0
+          c = v > IntSlam::Map::OCCUPIED ? 2 : (v < 0 ? 1 : 0)
+          k = row + (i - m.i0) / f
+          cells[k] = c if c > cells[k]
+        end
+        i += 1
+      end
+      j += 1
+    end
+    d = +""
+    k = 0
+    while k < n
+      b = k + 1 < n ? cells[k + 1] : 0
+      d << HEX[cells[k] * 4 + b]
+      k += 2
+    end
+    res = m.res_mm / 1000.0
+    format('{"x0":%.3f,"y0":%.3f,"res":%.3f,"w":%d,"h":%d,"d":"%s"}',
+           (m.i0 - m.half) * res, (m.j0 - m.half) * res, res * f, w, h, d)
   end
 
   # Where the rover is now: the last scan's pose moved on by the odometry since
