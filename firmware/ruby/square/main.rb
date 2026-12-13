@@ -9,7 +9,7 @@
 # steers toward the next corner computed from the pose, so turn errors and lateral drift are
 # corrected on the next side.
 #
-#   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
+#   espinel flash monitor   (in this directory; gem install espinel)
 require "rover"
 require_relative "square_config"
 

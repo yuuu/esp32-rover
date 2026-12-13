@@ -22,7 +22,7 @@
 # and answers with velocity commands and the pose. See README.md.
 #
 #   cp config.example.rb config.rb   # the Wi-Fi settings
-#   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
+#   espinel flash monitor   (in this directory; gem install espinel)
 require "task"
 require "network"
 require "memory"

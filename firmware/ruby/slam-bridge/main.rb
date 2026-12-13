@@ -10,7 +10,7 @@
 # Everything runs in one 10 ms loop: the wheel control, the UDP packets and the X2's bytes.
 #
 #   cp config.example.rb config.rb   # and set WIFI_SSID and WIFI_PASSWORD in it
-#   bundle exec rake flash monitor PROJECT=<this directory>   (in the espinel checkout)
+#   espinel flash monitor   (in this directory; gem install espinel)
 require "network"
 require "rover"
 require "rover/link"

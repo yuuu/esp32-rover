@@ -33,15 +33,13 @@ From the rover package it takes `require "rover"` (the hardware, wheels and BOOT
   some tens of ms to the commands and odometry.
 
 ## Building
-The encoders need espinel's `pulse_counter` package, in espinel's main, and espinel must put
-`spin.toml`'s path dependencies on Spinel's `-I`, as for ruby/square.
+With the `espinel` command (`gem install espinel`; see [firmware/README.md](../../README.md)),
+in this directory:
 
 ```sh
 cp config.example.rb config.rb   # set WIFI_SSID and WIFI_PASSWORD in it
-
-cd path/to/espinel
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/slam-bridge
-bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/slam-bridge
+espinel build
+espinel flash monitor
 ```
 
 The console prints the address the rover got; give it to the host's `bin/rover drive`.

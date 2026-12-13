@@ -88,17 +88,16 @@ that it goes out in one write.
 | `spin.toml` | the project, with the [`rover`](../packages/rover/) package (below) |
 | `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
+| `sdkconfig.defaults` | PSRAM, speed and the 8 MB flash over espinel's defaults (see Building) |
 
 From the rover package it takes `require "rover"` (the hardware, wheels and BOOT button) and
 `require "rover/lidar"` (the X2's bytes from the UART). It no longer talks to `host/slam` over UDP:
 `bin/rover drive`, `status` and `teach` are for the other firmware.
 
 ## Building
-It needs espinel's main (its `task`, `preferences` and `pulse_counter` packages,
-`Network::WiFi::AccessPoint`, `TCPServer`,
-and `spin.toml`'s path dependencies on Spinel's `-I`), with its image built from the Spinel commit
-its `.spinel-version` names (`rake image` after checking that commit out: an image from an older
-Spinel fails to build it), and in the espinel checkout's `sdkconfig` (generated, not in git):
+With the `espinel` command (`gem install espinel`, 0.1.0 or later; see
+[firmware/README.md](../../README.md)). `sdkconfig.defaults` here changes espinel's defaults
+(the command applies it over them):
 
 ```
 CONFIG_SPIRAM=y
@@ -109,7 +108,7 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # CONFIG_ESPINEL_STACK_CHECK is not set
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="build/partitions-8mb.csv"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="/project/partitions.csv"
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
@@ -119,17 +118,15 @@ Internal RAM is what runs short: FreeRTOS's stacks and Wi-Fi need it, and by def
 every block under 16 KB there, Ruby's objects included. With these settings Ruby's objects, the
 map and Wi-Fi's buffers go to PSRAM and 64 KB is kept for what must be internal; standalone with
 Wi-Fi then keeps 38 KB of internal RAM free (it prints it every 30 s), and the SLAM step stays at
-71 to 86 ms. Without them Wi-Fi left 11 KB, and its driver aborted within seconds. The app outgrows espinel's 1.5 MB partition; the speed settings are what
-`ruby/slam-bench` measured with. Copy `partitions.csv` to the espinel checkout's
-`build/partitions-8mb.csv` (only that checkout is mounted for every build).
+71 to 86 ms. Without them Wi-Fi left 11 KB, and its driver aborted within seconds. The app outgrows espinel's 1.5 MB partition, so the table is
+`partitions.csv` here (at `/project` in espinel's image, where the command mounts the project); the
+speed settings are what `ruby/slam-bench` measured with. After changing `sdkconfig.defaults`,
+remove `sdkconfig` and `build/` so the next build picks it up.
 
 ```sh
 cp config.example.rb config.rb   # set AP_SSID and AP_PASSWORD (or WIFI_MODE = :sta and WIFI_SSID, WIFI_PASSWORD)
-
-cd path/to/espinel
-cp path/to/esp32-rover/firmware/ruby/slam-standalone/partitions.csv build/partitions-8mb.csv
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/slam-standalone
-bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/slam-standalone
+espinel build
+espinel flash monitor
 ```
 
 The rover does not move by itself after flashing with no route stored: only the page's arrows

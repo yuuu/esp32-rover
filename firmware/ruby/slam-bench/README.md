@@ -26,11 +26,12 @@ the scan to match need no sensor.
 | `scan_codec.rb` | a scan as an int16 String |
 | `room.rb`, `slam_setup.rb` | the room, its map and the scan to match |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
+| `sdkconfig.defaults` | PSRAM, speed and the 8 MB flash over espinel's defaults (see Building) |
 | `sim/host_bench.rb` | 1, 3 and 4 in CRuby on the PC, for comparison |
 
 ## Building
-espinel's defaults have no PSRAM and a 1.5 MB app, and neither is enough here (see below). Before
-building, change the espinel checkout's `sdkconfig` (generated, not in git):
+espinel's defaults have no PSRAM and a 1.5 MB app, and neither is enough here (see below), so
+`sdkconfig.defaults` here changes them (the `espinel` command applies it over espinel's):
 
 ```
 CONFIG_SPIRAM=y
@@ -41,22 +42,24 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # CONFIG_ESPINEL_STACK_CHECK is not set
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="build/partitions-8mb.csv"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="/project/partitions.csv"
 ```
 
 The middle three are for speed only: the run works without them (the host's matcher ran 1.5
-times slower), but the results below were taken with them. Then copy `partitions.csv` to
-`build/partitions-8mb.csv` there (only the espinel checkout is mounted for every build). The task package is in espinel's main (the results below were taken on its `task-redesign`
-branch, before it was merged).
+times slower), but the results below were taken with them. The partition table is
+`partitions.csv` here (at `/project` in espinel's image, where the command mounts the project).
+The results below were taken with an espinel checkout (its `task-redesign` branch, before it was
+merged), with the same settings in its `sdkconfig`.
+
+With the `espinel` command (`gem install espinel`; see [firmware/README.md](../../README.md)), in
+this directory:
 
 ```sh
-cd path/to/espinel
-cp path/to/esp32-rover/firmware/ruby/slam-bench/partitions.csv build/partitions-8mb.csv
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/slam-bench
-sleep 600 | bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/slam-bench
+espinel build
+espinel flash monitor
 ```
 
-The whole run takes a few minutes. `rake qemu` runs it too, but QEMU's timings mean nothing.
+The whole run takes a few minutes. `espinel qemu 600` runs it too, but QEMU's timings mean nothing.
 
 ## Results on the board (XIAO ESP32-S3, 2026-12-05)
 One SLAM step (decode the scan from the queue, match it, insert it into a 16 m map) on core 1:
