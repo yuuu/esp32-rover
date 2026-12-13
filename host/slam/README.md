@@ -27,8 +27,8 @@ bin/rover simulate [--seconds 120]    # offline; writes out/map.png, prints odom
 bin/rover simulate --goal 2.3,1.5 [--legs 4] [--obstacle]   # offline, shuttling instead of wandering
 bin/rover fake [--port 5600]          # a simulated rover on UDP, in real time
 bin/rover drive ADDRESS [--auto] [--goal X,Y]   # drive the rover (or the fake one) and map
-bin/rover status ADDRESS              # slam-standalone: teaching or standalone, route stored, shuttling
-bin/rover teach ADDRESS               # slam-standalone: forget the route and restart into teaching
+bin/rover status ADDRESS              # standalone firmware taught over UDP: teaching or standalone, route stored, shuttling
+bin/rover teach ADDRESS               # standalone firmware taught over UDP: forget the route and restart into teaching
 rake test
 ```
 

@@ -10,7 +10,7 @@ project written in both languages has the same name in each. Add new projects th
 | [`ruby/square`](ruby/square/) | Ruby (espinel, ESP-IDF v6.1) | The same square run in Ruby |
 | [`c/slam-bridge`](c/slam-bridge/) | C (ESP-IDF v5.5) | Streams odometry and LiDAR bytes to a SLAM host over Wi-Fi, drives at its commands |
 | [`ruby/slam-bridge`](ruby/slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
-| [`ruby/slam-standalone`](ruby/slam-standalone/) | Ruby (espinel, ESP-IDF v6.1) | Shuttles between two points with SLAM on the rover itself, no PC (taught once over Wi-Fi) |
+| [`ruby/slam-standalone`](ruby/slam-standalone/) | Ruby (espinel, ESP-IDF v6.1) | Shuttles between two points with SLAM on the rover itself, no PC (taught from a phone's browser) |
 | [`ruby/slam-bench`](ruby/slam-bench/) | Ruby (espinel, ESP-IDF v6.1) | Measures whether the host's SLAM can run on the rover itself (no driving) |
 
 ## Shared code
@@ -24,7 +24,7 @@ project written in both languages has the same name in each. Add new projects th
   - `require "rover"`: `rover_config`, `Motor`, `Encoder`, `Odometry`, `Drive` and `Button`.
   - `require "rover/lidar"`: `Lidar`, the YDLIDAR X2's bytes from the UART.
   - `require "rover/link"`: `Link`, the UDP packets of `c/slam-bridge/main/protocol.h`, with
-    slam-standalone's packets on top.
+    the packets of a standalone rover taught over UDP on top.
 
   A project names it in its own `spin.toml`, which espinel reads to put the package on Spinel's
   `-I`:

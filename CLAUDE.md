@@ -10,7 +10,7 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 - `firmware/c/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`.
 - `firmware/ruby/packages/rover/` — spin package shared by the Ruby projects (motor, encoder, odometry, drive, button, and `rover/lidar`, `rover/link`); its `rover_config.rb` mirrors `rover_config.h`. Projects pull it in through a path dependency in their own `spin.toml` (espinel reads it at build time). `firmware/ruby/sim/` holds the CRuby stubs the projects' `sim/run.rb` share.
 - `host/slam/` — host-side SLAM in plain Ruby, with a simulated rover. `bin/rover` is its one command (`drive`, `status`, `teach`, `simulate`, `fake`). Its packets mirror `firmware/c/slam-bridge/main/protocol.h` (and `firmware/ruby/packages/rover/link.rb`).
-- `firmware/ruby/slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby/slam-bench/` for why). `ruby firmware/ruby/slam-standalone/sim/run.rb` tries it against the simulated rover.
+- `firmware/ruby/slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby/slam-bench/` for why). It is driven and taught from a phone's browser (its own access point is a captive portal). `ruby firmware/ruby/slam-standalone/sim/run.rb [--teach]` tries it against the simulated rover, and `sim/web.rb` serves the page against it on localhost.
 
 ## Commands
 ```sh
