@@ -50,15 +50,23 @@ Flash with the esptool command printed at the end of the build (on macOS, Docker
 devices, so run esptool on the host).
 
 ## Building a Ruby project
-From an espinel checkout that reads a project's `spin.toml` path dependencies
-([yuuu/espinel#44](https://github.com/yuuu/espinel/pull/44)); see each project's README for what
-else it needs:
+With the `espinel` command (the [espinel gem](https://github.com/yuuu/espinel/tree/main/cli),
+0.1.0 or later), which builds in espinel's release image (`ghcr.io/yuuu/espinel:<version>`,
+pulled on first use) and flashes from the host. It needs Docker and Ruby, and no espinel or
+Spinel checkout. Run it in the project's directory (or give `-C DIR`):
 
 ```sh
-cd path/to/espinel
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/square
-bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/square
+gem install espinel
+cd firmware/ruby/square
+espinel build           # an ESP32-S3 by default
+espinel flash monitor   # with the rover attached over USB (--port P if there are several)
 ```
+
+A build keeps `build/`, `sdkconfig` and a compiler cache (`.ccache/`) in the project, all
+ignored by git. A project's `sdkconfig.defaults` (ruby/slam-standalone and ruby/slam-bench have
+one: PSRAM, an 8 MB flash with their `partitions.csv`) is applied over espinel's; after changing
+it, remove `sdkconfig` and `build/` so the next build picks it up. See each project's README for
+what else it needs.
 
 ## Checking wheel direction
 After changing the wiring, build `c/square` in check mode, which spins each wheel in turn and

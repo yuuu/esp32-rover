@@ -8,7 +8,7 @@ A small differential-drive SLAM rover: XIAO ESP32-S3, TC78H653FTG motor driver, 
 - `pcb/` — main board (schematic and PCB).
 - `firmware/<language>/<purpose>/` — firmware projects: `c/` (ESP-IDF: `square`, `slam-bridge`) and `ruby/` (espinel: `square`, `slam-bridge`, `slam-standalone`, `slam-bench`); see `firmware/README.md`. Put new ones under the language directory, with no language prefix in the name.
 - `firmware/c/components/rover/` — ESP-IDF component shared by the C projects. Pins, wheel mapping, robot dimensions and control gains are all in its `include/rover_config.h`.
-- `firmware/ruby/packages/rover/` — spin package shared by the Ruby projects (motor, encoder, odometry, drive, button, and `rover/lidar`, `rover/link`); its `rover_config.rb` mirrors `rover_config.h`. Projects pull it in through a path dependency in their own `spin.toml` (espinel reads it at build time). `firmware/ruby/sim/` holds the CRuby stubs the projects' `sim/run.rb` share.
+- `firmware/ruby/packages/rover/` — spin package shared by the Ruby projects (motor, encoder, odometry, drive, button, and `rover/lidar`, `rover/link`); its `rover_config.rb` mirrors `rover_config.h`. Projects pull it in through a path dependency in their own `spin.toml` (espinel reads it at build time). A project's own ESP-IDF settings go in its `sdkconfig.defaults`, which the `espinel` command applies over espinel's. `firmware/ruby/sim/` holds the CRuby stubs the projects' `sim/run.rb` share.
 - `host/slam/` — host-side SLAM in plain Ruby, with a simulated rover. `bin/rover` is its one command (`drive`, `status`, `teach`, `simulate`, `fake`). Its packets mirror `firmware/c/slam-bridge/main/protocol.h` (and `firmware/ruby/packages/rover/link.rb`).
 - `firmware/ruby/slam-standalone/` — runs that SLAM on the rover itself (Integers and inline RBS types; see `firmware/ruby/slam-bench/` for why). It is driven and taught from a phone's browser (its own access point is a captive portal). `ruby firmware/ruby/slam-standalone/sim/run.rb [--teach]` tries it against the simulated rover, and `sim/web.rb` serves the page against it on localhost.
 
@@ -24,8 +24,9 @@ cd firmware/c && docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/fi
 # Wheel/encoder direction check build of c/square (kept separate from build/)
 idf.py -B build_check -DCMAKE_C_FLAGS=-DROVER_CHECK_MODE=1 build
 
-# Build a Ruby firmware project: from an espinel checkout (needs its pulse_counter package)
-bundle exec rake build PROJECT=<path>/firmware/ruby/square
+# Build and flash a Ruby firmware project with the espinel gem (gem install espinel; needs Docker)
+cd firmware/ruby/square && espinel build
+espinel flash monitor
 
 # Host SLAM: tests, and the whole pipeline in simulation
 cd host/slam && rake test && bin/rover simulate

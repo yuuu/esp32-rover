@@ -1,0 +1,20 @@
+# Over espinel's defaults (the espinel command applies this after them). They take effect once
+# sdkconfig and build/ are removed. See README.md.
+# PSRAM: two VMs and the map do not fit in internal RAM
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Speed only: the results in README.md were taken with these
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# CONFIG_ESPINEL_STACK_CHECK is not set
+# The XIAO ESP32-S3's 8 MB flash, with a 4 MB app (partitions.csv; the project is at /project
+# in espinel's image)
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="/project/partitions.csv"
+# Ruby's objects, the map and Wi-Fi's buffers in PSRAM, 64 KB of internal RAM kept for what must
+# be internal (FreeRTOS's stacks, Wi-Fi's driver)
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536

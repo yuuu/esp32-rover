@@ -32,6 +32,11 @@ firmware/c/*/managed_components/
 # Local settings such as Wi-Fi credentials (see firmware/c/slam-bridge/README.md)
 firmware/c/*/sdkconfig.local
 firmware/ruby/*/config.rb
+# espinel (firmware/ruby/<project>/): what the espinel command keeps in a project
+firmware/ruby/*/build/
+firmware/ruby/*/sdkconfig
+firmware/ruby/*/sdkconfig.old
+firmware/ruby/*/.ccache/
 
 # Claude Code personal notes (private to this checkout)
 CLAUDE.local.md

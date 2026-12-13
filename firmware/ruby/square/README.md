@@ -15,16 +15,12 @@ ahead of time with Spinel into an ESP-IDF firmware.
 > ⚠️ Like `c/square`, the rover starts driving 3 s after reset. Lift it before flashing.
 
 ## Building
-The encoders need espinel's `pulse_counter` package (the PCNT peripheral), in espinel's main, and
-espinel must put the path dependencies in `spin.toml` (the rover package) on Spinel's `-I`. Build
-espinel's image with the Spinel commit its `.spinel-version` names.
+With the `espinel` command (`gem install espinel`; see [firmware/README.md](../../README.md)),
+in this directory:
 
 ```sh
-cd path/to/espinel
-bundle exec rake image                          # once, or after the Spinel checkout changes
-bundle exec rake set-target TARGET=esp32s3      # once
-bundle exec rake build PROJECT=path/to/esp32-rover/firmware/ruby/square
-bundle exec rake flash monitor PROJECT=path/to/esp32-rover/firmware/ruby/square
+espinel build
+espinel flash monitor
 ```
 
 To check the wheel directions, set `CHECK_MODE = true` in `square_config.rb`.
@@ -39,5 +35,5 @@ It presses the BOOT button after the given number of seconds and prints the true
 ruby sim/run.rb 22    # about one lap
 ```
 
-Under espinel's QEMU (`rake qemu PROJECT=...`) the program starts and the control loop keeps its
+Under espinel's QEMU (`espinel qemu`) the program starts and the control loop keeps its
 10 ms period, but the BOOT button reads as pressed there (no pull-up), so the run stops at once.
