@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 module RoverSlam
-  # The rover as the host sees it. Dimensions follow cad/frame.py and
+  # The rover as the host sees it. Dimensions follow cad/frame.rb and
   # firmware/c/components/rover/include/rover_config.h.
   module Config
     TRACK_WIDTH_M = 0.092
-    # The round deck (cad/frame.py BODY_D = 130); the wheels stay inside it
+    # The round deck (cad/frame.rb BODY_D = 130); the wheels stay inside it
     ROBOT_RADIUS_M = 0.065
-    # The X2 sits over the midpoint of the axles (cad/frame.py: the LiDAR head at X=0, Y=0)
+    # The X2 sits over the midpoint of the axles (cad/frame.rb: the LiDAR head at X=0, Y=0)
     LIDAR_X_M = 0.0
     LIDAR_Y_M = 0.0
     # Robot angle (counterclockwise from forward) of the X2's 0 degrees: on this rover it faces

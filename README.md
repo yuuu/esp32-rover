@@ -2,7 +2,7 @@
 
 ![The rover with the YDLIDAR X2 on top and the basket on the front](docs/images/rover.jpg)
 
-A small, low-cost differential-drive rover for experimenting with SLAM. A Seeed XIAO ESP32-S3 drives two geared DC motors with encoders, and a YDLIDAR X2 2D LiDAR sits on top. The frame is 3D-printed and generated from a parametric FreeCAD script.
+A small, low-cost differential-drive rover for experimenting with SLAM. A Seeed XIAO ESP32-S3 drives two geared DC motors with encoders, and a YDLIDAR X2 2D LiDAR sits on top. The frame is 3D-printed and generated from a parametric Ruby script ([freecad-rb](https://rubygems.org/gems/freecad-rb), on OpenCASCADE).
 
 Inspired by the Vstone LightRover E32 and the Maker's Pet Mini.
 
@@ -31,9 +31,10 @@ The overall height is about 141 mm.
 ## Repository layout
 ```
 cad/
-  frame.py        Parametric frame (FreeCAD Python). Single source for the model and STLs
+  frame.rb        Parametric frame (Ruby, freecad-rb). Single source for the model and STLs
   frame.FCStd     Generated assembly model
-  test_fit.py     Generates small test-fit pieces
+  test_fit.rb     Generates small test-fit pieces
+  Gemfile         freecad-rb
   stl/            Printable parts (Base_Plate, Mid_Deck, Top_Deck, Wheel_x2, Caster_x2, Basket, Stand)
   stl/test/       Test-fit pieces (generated, not tracked)
 pcb/              Main board (KiCad): 60×60 mm, M3 holes on a 50 mm pitch
@@ -53,14 +54,16 @@ host/
 ```
 
 ## Building the frame
-Requires FreeCAD (`freecadcmd`).
+Requires Ruby and the [freecad-rb](https://rubygems.org/gems/freecad-rb) gem, which builds against the OpenCASCADE (OCCT) libraries. FreeCAD itself is only needed to open `frame.FCStd`.
 
 ```sh
-freecadcmd cad/frame.py      # writes cad/frame.FCStd and cad/stl/*.stl
-freecadcmd cad/test_fit.py   # writes cad/stl/test/*.stl
+sudo apt install libocct-foundation-dev libocct-modeling-data-dev libocct-modeling-algorithms-dev
+cd cad && bundle install
+bundle exec ruby frame.rb      # writes cad/frame.FCStd and cad/stl/*.stl
+bundle exec ruby test_fit.rb   # writes cad/stl/test/*.stl
 ```
 
-All dimensions are constants at the top of `cad/frame.py`. The base bottom is flat, so it prints without supports. The wheels need supports for the outer rim.
+All dimensions are constants at the top of `cad/frame.rb`. The base bottom is flat, so it prints without supports. The wheels need supports for the outer rim.
 
 ## Firmware
 Firmware projects live under `firmware/<language>/<purpose>/`: `c/` for C on ESP-IDF, `ruby/` for Ruby compiled ahead of time by [espinel](https://github.com/yuuu/espinel). See [firmware/README.md](firmware/README.md) for the list and how to build each one.
