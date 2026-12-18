@@ -1,0 +1,20 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    freecad-rb (0.1.0)
+      rice (~> 4.12)
+    rice (4.12.0)
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  freecad-rb (~> 0.1)
+
+CHECKSUMS
+  freecad-rb (0.1.0) sha256=6cfb564c3e6b2cf39287dc4c26a8a2641a50df4f7d529c571a31934ccf3a4372
+  rice (4.12.0) sha256=672c369ca706ff5be46695537f51e1a3db262c1b789af5b967ef477f25111dfd
+
+BUNDLED WITH
+  4.0.20
