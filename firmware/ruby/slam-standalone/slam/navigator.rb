@@ -179,6 +179,14 @@ class Navigator
 
     v, w = follow(pose, to_target)
     if v > 0.0 && blocked?(xs, ys, map, to_target)
+      # the path bends away from what is ahead: face it on the spot, which
+      # takes no room, rather than wait for a way ahead that never clears
+      if @alpha.abs > TURN_DONE
+        @turning = true
+        @state = DRIVING
+        @w = turn_rate(@alpha)
+        return
+      end
       @state = BLOCKED
       @next_plan = now if @next_plan > now + RETRY_S # plan around it soon
       return
@@ -338,13 +346,7 @@ class Navigator
     @alpha = alpha
 
     @turning = alpha.abs > (@turning ? TURN_DONE : TURN_ON_SPOT)
-    if @turning
-      w = 2.0 * alpha
-      w = TURN_RATE if w > TURN_RATE
-      w = -TURN_RATE if w < -TURN_RATE
-      w = (w < 0 ? -MIN_TURN_RATE : MIN_TURN_RATE) if w.abs < MIN_TURN_RATE
-      return [0.0, w]
-    end
+    return [0.0, turn_rate(alpha)] if @turning
 
     slow = to_target / SLOW_DOWN_M
     slow = 1.0 if slow > 1.0
@@ -358,6 +360,16 @@ class Navigator
       w = w < 0 ? -TURN_RATE : TURN_RATE
     end
     [v, w]
+  end
+
+  # Turning on the spot toward alpha [rad] off the heading: [rad/s]
+  #: (Float) -> Float
+  def turn_rate(alpha)
+    w = 2.0 * alpha
+    w = TURN_RATE if w > TURN_RATE
+    w = -TURN_RATE if w < -TURN_RATE
+    w = (w < 0 ? -MIN_TURN_RATE : MIN_TURN_RATE) if w.abs < MIN_TURN_RATE
+    w
   end
 
   # Whether a point of the scan is where the rover is about to go: in the
