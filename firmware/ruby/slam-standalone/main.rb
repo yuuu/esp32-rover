@@ -30,6 +30,7 @@ require "socket"
 require "rover"
 require "rover/lidar"
 require_relative "standalone_config"
+require_relative "friction_drive"
 require_relative "route"
 require_relative "sense"
 require_relative "controller"
@@ -115,7 +116,7 @@ Task.new(:slam, core: SLAM_CORE, stack_size: 32 * 1024)
 internal_ram("with the slam VM")
 puts route.nil? ? "No route stored: drive the rover to the goal from the page and set it there" : "Route: #{Route.describe(route)}"
 
-drive = Drive.new
+drive = FrictionDrive.new
 drive.stop
 controller = Controller.new(route)
 web = nil

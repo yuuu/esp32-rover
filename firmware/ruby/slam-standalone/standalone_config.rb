@@ -16,6 +16,13 @@ MAX_TURN_RATE = 2.5
 LINEAR_ACCEL = 0.50        # [m/s^2]
 ANGULAR_ACCEL = 6.0        # [rad/s^2]
 
+# ---------------------------------------------------------------- the wheels (friction_drive.rb)
+# A wheel commanded but held still (a mat or a carpet) for STALL_GRACE_S gets
+# its duty raised by STALL_DUTY_RATE per second, on top of the PI's integral
+STALL_GRACE_S = 0.05       # longer than the motor takes to start, so a free wheel never gets it
+STALL_DUTY_RATE = 4.0      # [duty/s]
+STALL_REPORT_S = 0.3       # report a wheel commanded but still (or at full duty) this long
+
 # ---------------------------------------------------------------- the two VMs
 SENSE_PERIOD_MS = 20       # odometry and the X2's bytes to the slam VM at 50 Hz
 COMMAND_PERIOD_MS = 100    # the slam VM's commands at 10 Hz

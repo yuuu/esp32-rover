@@ -82,6 +82,7 @@ that it goes out in one write.
 | `slam/x2_parser.rb` | the X2's packets into robot-frame points, in Integers, with lookup tables |
 | `slam/planner.rb` | A* on the map in Integers, walls inflated by the rover's size |
 | `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
+| `friction_drive.rb` | the rover package's `Drive` with its wheel control made to cope with a mat or a carpet (below) |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
 | `standalone_config.rb` | the parameters |
@@ -89,6 +90,16 @@ that it goes out in one write.
 | `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
 | `partitions.csv` | 8 MB flash with a 4 MB app |
 | `sdkconfig.defaults` | PSRAM, speed and the 8 MB flash over espinel's defaults (see Building) |
+
+On a mat or a carpet the wheels are held much harder than on a wooden floor, and the navigator
+drives slowly (a wheel turns at 0.03 to 0.04 m/s when the rover turns on the spot), so the
+package's PI took seconds to build up the duty a held wheel needs: turns ended short or
+overshot and it wove when driving straight. `FrictionDrive` (`friction_drive.rb`) raises the
+duty of a wheel that is commanded but has not turned for `STALL_GRACE_S` by `STALL_DUTY_RATE`
+per second, lets the integral reach full duty without winding up past it, and says on the
+console when a wheel is held still, when it turns again (and at what duty), and when it stays at
+full duty: that one is more than the motors give at 5 V, which only the hardware can help. On a
+free wheel it does what `Drive` does.
 
 From the rover package it takes `require "rover"` (the hardware, wheels and BOOT button) and
 `require "rover/lidar"` (the X2's bytes from the UART). It no longer talks to `host/slam` over UDP:
