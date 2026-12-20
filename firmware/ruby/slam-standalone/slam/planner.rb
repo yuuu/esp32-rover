@@ -6,8 +6,9 @@ require_relative "int_slam"
 # walls inflated by the rover's size.
 #
 # A cell whose centre is closer than the rover's radius to a wall cannot be
-# entered at all; one within the radius plus a margin costs a lot (so a
-# start or goal there can still be left or reached); a band beyond that
+# entered at all, except within the radius of the start or the goal; one
+# within the radius plus a margin costs a lot (so a start or goal there can
+# still be left or reached); a band beyond that
 # costs a little more than open floor, which keeps paths off the walls.
 # Cells the LiDAR has not seen yet are allowed but cost a bit more.
 #
@@ -94,6 +95,8 @@ class Planner
 
     dist = distance_field(map, obstacles_i, obstacles_j)
     cost = costs(map, dist)
+    free_around(map, cost, s)
+    free_around(map, cost, g)
     return false if cost[g] == BLOCKED
 
     cells = astar(cost, s, g)
@@ -168,6 +171,29 @@ class Planner
 
   #: (Integer, Integer) -> bool
   def inside?(x, y) = x >= 0 && y >= 0 && x < @w && y < @h
+
+  # Let the rover leave the start and reach the goal even where the map (or
+  # the latest scan, noisy at a few metres) puts a wall within its radius:
+  # it stands there, or stood there when it was taught. The cells within
+  # its radius of k cost as much as the margin instead of being BLOCKED.
+  #: (IntSlam::Map, Array[Integer], Integer) -> void
+  def free_around(map, cost, k)
+    r = (@radius + map.res_mm - 1) / map.res_mm
+    cx = k % @w
+    cy = k / @w
+    y = cy - r
+    while y <= cy + r
+      x = cx - r
+      while x <= cx + r
+        if inside?(x, y) && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r
+          c = y * @w + x
+          cost[c] = NEAR_COST if cost[c] == BLOCKED
+        end
+        x += 1
+      end
+      y += 1
+    end
+  end
 
   # The A* path's corners left after straightening it: from each corner, on
   # to the farthest cell of the path that a straight line reaches at no more
