@@ -61,6 +61,9 @@ class Brain
     @last_step_ms = 0.0
     @max_step_ms = 0.0
     @max_nav_ms = 0.0
+    @rep_step_ms = 0.0 # the longest since the last report
+    @rep_nav_ms = 0.0
+    @sense_t_ms = 0
   end
 
   # The odometry at t_ms and the X2's bytes since the last call. mode: what
@@ -68,6 +71,7 @@ class Brain
   # the map (the goal only when has_goal).
   #: (Integer, Float, Float, Float, Integer, bool, IntSlam::FPose, IntSlam::FPose, String) -> void
   def sense(t_ms, x, y, theta, mode, has_goal, start, goal, bytes)
+    @sense_t_ms = t_ms
     @odom = IntSlam::FPose.new(x, y, theta)
     remember(t_ms, x, y, theta)
     s = @nav.start
@@ -92,6 +96,7 @@ class Brain
       @slam.process(rot.xs, rot.ys, odom_at(mid))
       @last_step_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
       @max_step_ms = @last_step_ms if @last_step_ms > @max_step_ms
+      @rep_step_ms = @last_step_ms if @last_step_ms > @rep_step_ms
       @xs = rot.xs
       @ys = rot.ys
     end
@@ -108,6 +113,7 @@ class Brain
       @nav.update(pose_now, @xs, @ys, @map, t_ms / 1000.0)
       ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
       @max_nav_ms = ms if ms > @max_nav_ms
+      @rep_nav_ms = ms if ms > @rep_nav_ms
       @v = @nav.v
       @w = @nav.w
     else
@@ -120,7 +126,13 @@ class Brain
   # What the slam VM tells main.rb: the command and where the rover is
   def report
     p = pose_now
-    Sense.report(@v, @w, p.x, p.y, p.theta, @nav.state, @nav.legs, @nav.homes, @slam.started?)
+    r = Sense.report(@v, @w, p.x, p.y, p.theta, @nav.state, @nav.legs, @nav.homes, @slam.started?,
+                     @nav.lx, @nav.ly, @nav.alpha, @nav.plans, @sense_t_ms, @rep_step_ms, @rep_nav_ms,
+                     @nav.front_x, @nav.front_y, @nav.plan_ms, @nav.plan_cells, @nav.plan_full,
+                     @nav.plan_kept)
+    @rep_step_ms = 0.0
+    @rep_nav_ms = 0.0
+    r
   end
 
   # The part of the map seen so far, for the page: cells of f map cells a

@@ -116,6 +116,7 @@ internal_ram("with the slam VM")
 puts route.nil? ? "No route stored: drive the rover to the goal from the page and set it there" : "Route: #{Route.describe(route)}"
 
 drive = Drive.new
+drive.friction = WHEEL_FRICTION
 drive.stop
 controller = Controller.new(route)
 web = nil
@@ -183,7 +184,7 @@ loop do
   dns&.poll
   web&.poll(t)
   while (c = command_q.pop(timeout: 0))
-    controller.report(c, t)
+    controller.report(c, t, drive.measured_v, drive.measured_w, t_ms)
   end
   if (mj = map_q.pop(timeout: 0))
     controller.map = mj

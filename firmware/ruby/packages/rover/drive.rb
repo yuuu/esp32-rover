@@ -9,6 +9,10 @@ class Drive
   INTEGRAL_LIMIT = 0.1 # Keeps the integral term within about +-0.6 duty
 
   attr_reader :odometry, :motors, :encoders
+  # The duty a wheel needs before it turns at all on this floor, fed forward in the direction of
+  # its target (0: leave it to the PI loop, whose integral then carries it and, kept after a turn,
+  # goes on turning the rover). Floor-dependent, so the project sets it.
+  attr_accessor :friction
 
   def initialize
     motor_a = [PIN_MOTOR_A_IN1, PIN_MOTOR_A_IN2]
@@ -29,6 +33,7 @@ class Drive
     @integral = [0.0, 0.0]
     @dist = [0.0, 0.0]
     @stopped = true
+    @friction = 0.0
   end
 
   # Target linear velocity v [m/s] and angular velocity w [rad/s] (counterclockwise positive)
@@ -69,7 +74,11 @@ class Drive
       integral = INTEGRAL_LIMIT if integral > INTEGRAL_LIMIT
       integral = -INTEGRAL_LIMIT if integral < -INTEGRAL_LIMIT
       @integral[i] = integral
-      @motors[i].set(@target[i] / WHEEL_SPEED_AT_FULL_DUTY + WHEEL_KP * err + WHEEL_KI * integral)
+      target = @target[i]
+      ff = target / WHEEL_SPEED_AT_FULL_DUTY
+      ff += @friction if target > 0.0
+      ff -= @friction if target < 0.0
+      @motors[i].set(ff + WHEEL_KP * err + WHEEL_KI * integral)
     end
   end
 end

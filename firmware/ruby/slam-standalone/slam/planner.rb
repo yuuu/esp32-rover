@@ -23,6 +23,10 @@ class Planner
   BLOCKED = -1
 
   attr_reader :path_x, :path_y #: Array[Float]
+  # the last plan's search, for /api/log: the cells of its window and whether
+  # it went on to the whole seen map
+  attr_reader :cells #: Integer
+  attr_reader :full #: bool
 
   # radius_mm: the rover's; margin_mm: extra space kept from walls; band_mm:
   # the band beyond it; near_mm: how far past the start and the goal the
@@ -41,6 +45,10 @@ class Planner
     @path_y.clear
     @ox = [0]
     @oy = [0]
+    @cells = 0
+    @full = false
+    @cost = [0]
+    @cost.clear
   end
 
   # A path from start to goal (world metres), kept in path_x / path_y.
@@ -58,13 +66,18 @@ class Planner
     sj = map.cell(map.m_to_u(sy))
     gi = map.cell(map.m_to_u(gx))
     gj = map.cell(map.m_to_u(gy))
+    @cost.clear
+    @full = false
     window(map, si, sj, gi, gj, @near, false)
+    @cells = @w * @h
     return true if plan_in(map, sx, sy, gx, gy, si, sj, gi, gj, obstacles_i, obstacles_j)
 
     near = [@i0, @j0, @w, @h]
     window(map, si, sj, gi, gj, @pad, true)
     return false if near == [@i0, @j0, @w, @h]
 
+    @full = true
+    @cells += @w * @h
     plan_in(map, sx, sy, gx, gy, si, sj, gi, gj, obstacles_i, obstacles_j)
   end
 
@@ -86,18 +99,142 @@ class Planner
     cells = astar(cost, s, g)
     return false if cells.empty?
 
-    k = cells.size - 1
-    while k >= 0
-      c = cells[k]
-      @path_x << map.center_m(@i0 + c % @w)
-      @path_y << map.center_m(@j0 + c / @w)
-      k -= 1
+    @cost = cost
+    corners = shortcut(cost, cells)
+    k = 0
+    while k < corners.size - 1
+      a = corners[k]
+      b = corners[k + 1]
+      ax = @i0 + a % @w
+      ay = @j0 + a / @w
+      dx = @i0 + b % @w - ax
+      dy = @j0 + b / @w - ay
+      n = dx.abs > dy.abs ? dx.abs : dy.abs
+      m = 0
+      while m < n
+        @path_x << map.center_m(ax) + (dx * m * map.res_mm) / (n * 1000.0)
+        @path_y << map.center_m(ay) + (dy * m * map.res_mm) / (n * 1000.0)
+        m += 1
+      end
+      k += 1
     end
+    @path_x << gx
+    @path_y << gy
     @path_x[0] = sx
     @path_y[0] = sy
-    @path_x[@path_x.size - 1] = gx
-    @path_y[@path_y.size - 1] = gy
     true
+  end
+
+  public
+
+  # What the path xs / ys [m] (from the rover on) costs on the last plan's
+  # map, in tenths of a cell at the cost of open floor; INF when it leaves
+  # the window or goes where the rover does not fit
+  #: (IntSlam::Map, Array[Float], Array[Float]) -> Integer
+  def path_cost(map, xs, ys)
+    return INF if @cost.empty? || xs.empty?
+
+    total = 0
+    pi = map.cell(map.m_to_u(xs[0])) - @i0
+    pj = map.cell(map.m_to_u(ys[0])) - @j0
+    return INF unless inside?(pi, pj)
+
+    k = 1
+    while k < xs.size
+      i = map.cell(map.m_to_u(xs[k])) - @i0
+      j = map.cell(map.m_to_u(ys[k])) - @j0
+      return INF unless inside?(i, j)
+
+      c = line_cost(@cost, pj * @w + pi, j * @w + i)
+      return INF if c >= INF
+
+      total += c
+      pi = i
+      pj = j
+      k += 1
+    end
+    total
+  end
+
+  # Put back a path kept from before (the navigator's, when the new one is
+  # no better)
+  #: (Array[Float], Array[Float]) -> void
+  def keep(xs, ys)
+    @path_x = xs
+    @path_y = ys
+  end
+
+  private
+
+  #: (Integer, Integer) -> bool
+  def inside?(x, y) = x >= 0 && y >= 0 && x < @w && y < @h
+
+  # The A* path's corners left after straightening it: from each corner, on
+  # to the farthest cell of the path that a straight line reaches at no more
+  # cost than the path's own way there (so the line keeps as far off the
+  # walls as the path did, without the grid's zigzags). cells: from g back
+  # to s; the corners are from s to g.
+  #: (Array[Integer], Array[Integer]) -> Array[Integer]
+  def shortcut(cost, cells)
+    n = cells.size
+    # the path's cost from s to each of its cells
+    along = Array.new(n, 0)
+    k = 1
+    while k < n
+      a = cells[n - k]
+      b = cells[n - k - 1]
+      step = (a % @w != b % @w) && (a / @w != b / @w) ? DIAG : STEP
+      along[k] = along[k - 1] + step * cost[b] / 10
+      k += 1
+    end
+    corners = [cells[n - 1]]
+    from = 0
+    while from < n - 1
+      to = from + 1
+      j = from + 2
+      while j < n
+        c = line_cost(cost, cells[n - 1 - from], cells[n - 1 - j])
+        break if c > along[j] - along[from]
+
+        to = j
+        j += 1
+      end
+      corners << cells[n - 1 - to]
+      from = to
+    end
+    corners
+  end
+
+  # The cost of a straight line between two cells of the window (as A*
+  # counts it, entering each cell after the first), INF through a cell the
+  # rover does not fit in or past one at a diagonal step
+  #: (Array[Integer], Integer, Integer) -> Integer
+  def line_cost(cost, a, b)
+    ax = a % @w
+    ay = a / @w
+    dx = b % @w - ax
+    dy = b / @w - ay
+    n = dx.abs > dy.abs ? dx.abs : dy.abs
+    return 0 if n == 0
+
+    len = (Math.sqrt(dx * dx + dy * dy) * STEP).round # tenths of a cell
+    total = 0
+    px = ax
+    py = ay
+    m = 1
+    while m <= n
+      x = ax + (2 * dx * m + n) / (2 * n) # rounded
+      y = ay + (2 * dy * m + n) / (2 * n)
+      c = cost[y * @w + x]
+      return INF if c == BLOCKED
+      return INF if x != px && y != py && (cost[py * @w + x] == BLOCKED || cost[y * @w + px] == BLOCKED)
+
+      total += c
+      px = x
+      py = y
+      m += 1
+    end
+    total * len / (n * 10)
   end
 
   # The cells around the start and the goal, pad_mm past them (and past the
