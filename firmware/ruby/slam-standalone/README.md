@@ -31,10 +31,9 @@ no command came for 0.5 s), and three buttons:
 | Reset start position | make where the rover is now the start (in the same map, no restart) and clear the goal from the flash |
 | Set goal position | store where the rover is now (in the map) in the flash, as the goal |
 | Start auto driving | shuttle between the start and the goal, waiting 2 s at each end, first to whichever is farther. While it drives (or counts down to it after boot) the button reads **Stop auto driving** and stops it |
-| Calibrate for this floor | measure how the wheels behave on the floor the rover stands on and store it in the flash (below). While it runs the button above reads **Stop calibrating** |
 
-Reset start position, Set goal position and Calibrate ask for a second tap ("Tap again to confirm"; Set
-goal position only when it replaces a goal) instead of a dialog, which a phone's captive-portal sheet may not show, and say what they did
+The first two ask for a second tap ("Tap again to confirm"; Set goal position only when it replaces a
+goal) instead of a dialog, which a phone's captive-portal sheet may not show, and say what they did
 below the buttons. Pressing an arrow while the rover drives by itself takes over from it.
 
 1. **Teach.** Drive the rover where the start should be and press Reset start position (or power
@@ -50,38 +49,6 @@ below the buttons. Pressing an arrow while the rover drives by itself takes over
 The map is built anew on every boot, from where the rover is: **that place is the start**. The
 flash keeps the goal as seen from the start, so the rover finds it only because it starts where and
 how it was taught (where Reset start position was last pressed). Put it back the same way each time.
-
-### Calibrating for the floor
-A mat or a carpet holds the wheels far harder than a wooden floor: on one mat a wheel needed duty
-0.3 to keep turning at the navigator's slow speeds, where the wheel control assumes none, and the
-encoders counted 11% more than the rover really moved and turned (the tyres sink in). On the
-defaults the rover is slow to start a turn there and goes on turning after it. Turning on the spot
-also takes far more than driving straight, on any floor (the tyres scrub sideways and the caster
-swings): 0.12 to 0.16 on a wooden floor, where driving straight needs next to nothing.
-
-Put the rover where it will run, with 30 cm clear ahead and behind, wait for the map, and press
-Calibrate for this floor (twice). In about 40 s it turns on the spot each way and drives about
-16 cm ahead and back, measuring for each wheel and direction the duty that starts it turning on
-the spot (static friction), the duty that keeps it turning there and the one that keeps it
-driving straight (kinetic friction, beyond what the motor needs for the speed), then how far the
-rover really turned and went by SLAM per what the encoders counted. The line below the buttons
-says what it is doing and, at the end, what it found; the console prints it too. The flash keeps
-it until the next calibration, and every boot runs on it (`CalibratedDrive`): each wheel's
-feedforward is its friction on this floor, the turning and the straight one mixed as its target
-is made of the turn and the forward speed (the breakaway duty in place of the turning one while
-the wheel is still), on top of the target over `WHEEL_SPEED_AT_FULL_DUTY`, and the odometry and
-the targets are scaled to what the rover really does. An arrow, Stop calibrating or BOOT stops it
-and keeps the old calibration, and so does a measure out of bounds (the `CAL_*` settings in
-`standalone_config.rb`). With no calibration stored the wheels run as the rover package's `Drive`
-runs them. Calibrate again when the rover moves to another floor.
-
-### The navigator's log
-`/api/log` answers the last 60 s of the slam VM's reports as CSV, ten a second: the command, the
-pose, the navigator's state, the point it steers for and how far off the heading, the paths it
-has planned, the wheels' measured velocities, how old the report's pose is and the longest SLAM
-step and navigator update behind it. With `WIFI_MODE = :sta` a PC on the same network can fetch
-it (`curl http://<address>/api/log`). Fetch it while the rover is stopped or waiting at an end:
-the 50 KB answer holds the 10 ms loop up while it goes out.
 
 ## How it runs
 ```
@@ -100,7 +67,7 @@ algorithms are host/slam's, with every per-point step in Integers and typed with
 (`#:` comments): a Float is a software double on the ESP32-S3.
 
 The web server is polled from the 10 ms loop and never waits (`IO.select` with no timeout before
-every read); a request is one connection (`Connection: close`), and the page is small (6 KB) so
+every read); a request is one connection (`Connection: close`), and the page is small (5 KB) so
 that it goes out in one write.
 
 | File | |
@@ -117,9 +84,6 @@ that it goes out in one write.
 | `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
-| `calibration.rb` | the floor's calibration (friction turning and straight, odometry scale) and its place in the flash |
-| `calibrated_drive.rb` | `CalibratedDrive`, the rover package's `Drive` run on the calibration |
-| `calibrator.rb` | `Calibrator`, the page's Calibrate: measures the floor (`sim/calibrate.rb` runs it in CRuby) |
 | `standalone_config.rb` | the parameters |
 | `spin.toml` | the project, with the [`rover`](../packages/rover/) package (below) |
 | `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
@@ -190,21 +154,6 @@ desktop browser (no captive portal there):
 ruby sim/web.rb                      # then open http://localhost:8080/
 ruby sim/web.rb --route 2.3,1.5      # booted with a route stored: shuttles after 10 s
 ```
-
-`sim/calibrate.rb` runs the calibration on the simulated motors of [`../sim`](../sim/) on a floor
-with friction (more of it while turning on the spot: `--scrub`) and slip, SLAM's pose taken from
-where the rover really is (0.15 s late), then turns on the spot and drives off, and drives 3 s
-straight, with the package's `Drive` and with `CalibratedDrive`:
-
-```sh
-ruby sim/calibrate.rb --scrub 0.05                       # a mat: static 0.4, kinetic 0.3 (+0.05 on the spot), slip x0.9
-ruby sim/calibrate.rb --static 0.03 --kinetic 0.02 --slip 1 --scrub 0.12  # a wooden floor
-```
-
-It measures what it was given in about 40 s. After a 2 s turn on the spot at 0.8 rad/s (92°),
-`Drive` had turned 19° on the mat and 62° on the wooden floor and went on 62° and 29° after
-driving off; `CalibratedDrive` turned 90° on both and went on 1.7°. Driving straight for 3 s it
-went 0.436 m of 0.428 on both (`Drive` 0.348 m on the mat).
 
 (host/slam's `bin/rover simulate --goal 2.3,1.5` stops 5 cm short instead: its navigator has no
 final approach.)

@@ -35,8 +35,7 @@ project written in both languages has the same name in each. Add new projects th
   rover = { path = "../packages/rover" }
   ```
 - `ruby/sim/` runs the Ruby projects in CRuby without the board: `stubs/` stands in for espinel's
-  `gpio`, `pwm`, `pulse_counter` and `preferences` packages with a simulated rover (on an ideal
-  floor, or one with friction and slip: `SimWorld.floor`), and `setup.rb` puts the stubs
+  `gpio`, `pwm` and `pulse_counter` packages with a simulated rover, and `setup.rb` puts the stubs
   and the packages on `$LOAD_PATH`. Each project's `sim/run.rb` starts from it.
 
 ## Building a C project
