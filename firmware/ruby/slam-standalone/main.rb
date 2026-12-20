@@ -183,7 +183,7 @@ loop do
   dns&.poll
   web&.poll(t)
   while (c = command_q.pop(timeout: 0))
-    controller.report(c, t)
+    controller.report(c, t, drive.measured_v, drive.measured_w, t_ms)
   end
   if (mj = map_q.pop(timeout: 0))
     controller.map = mj

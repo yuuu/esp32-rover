@@ -62,6 +62,9 @@ class Controller
     @homes = 0
     @started = false
     @report_at = -1.0
+    @log = Array.new(LOG_N * LOG_F, 0.0)
+    @log_i = 0
+    @log_n = 0
     @homes_asked = 0
     @autostart_at = -1.0
     @save = false
@@ -86,6 +89,8 @@ class Controller
       nil
     when "map"
       return @map
+    when "log"
+      return log_csv
     when "cmd" # d=f|b|l|r|s: drive by hand, taking over from the navigator
       @autostart_at = -1.0
       @mode = Sense::MANUAL
@@ -161,8 +166,9 @@ class Controller
   end
 
   # The slam VM's report (Sense.report)
-  #: (String, Float) -> void
-  def report(str, t)
+  # mv, mw: the wheels' measured velocities, t_ms: main's clock, for /api/log
+  #: (String, Float, Float, Float, Integer) -> void
+  def report(str, t, mv, mw, t_ms)
     r = Sense.decode_report(str)
     @v = r[0].to_f
     @w = r[1].to_f
@@ -174,6 +180,49 @@ class Controller
     @homes = r[7].to_i
     @started = (r[8].to_i & Sense::STARTED) != 0
     @report_at = t
+    log(t, r, mv, mw, t_ms)
+  end
+
+  LOG_N = 600   # /api/log: the last 60 s of reports
+  LOG_F = 16    # t, v, w, x, y, theta, nav, lx, ly, alpha, plans, measured v, w, lag, step, nav ms
+
+  #: (Float, untyped, Float, Float, Integer) -> void
+  def log(t, r, mv, mw, t_ms)
+    k = @log_i * LOG_F
+    @log[k] = t
+    @log[k + 1] = r[0].to_f
+    @log[k + 2] = r[1].to_f
+    @log[k + 3] = r[2].to_f
+    @log[k + 4] = r[3].to_f
+    @log[k + 5] = r[4].to_f
+    @log[k + 6] = r[5].to_f
+    @log[k + 7] = r[9].to_f
+    @log[k + 8] = r[10].to_f
+    @log[k + 9] = r[11].to_f
+    @log[k + 10] = r[12].to_f
+    @log[k + 11] = mv
+    @log[k + 12] = mw
+    @log[k + 13] = t_ms - r[13].to_i
+    @log[k + 14] = r[14].to_f
+    @log[k + 15] = r[15].to_f
+    @log_i = (@log_i + 1) % LOG_N
+    @log_n += 1 if @log_n < LOG_N
+  end
+
+  # The reports kept, oldest first, as CSV
+  #: () -> String
+  def log_csv
+    s = +"t,v,w,x,y,theta,nav,lx,ly,alpha,plans,mv,mw,lag_ms,step_ms,nav_ms\n"
+    j = 0
+    while j < @log_n
+      k = ((@log_i - @log_n + j + LOG_N) % LOG_N) * LOG_F
+      s << format("%.2f,%.3f,%.3f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%.0f,%.0f\n",
+                  @log[k], @log[k + 1], @log[k + 2], @log[k + 3], @log[k + 4], @log[k + 5], @log[k + 6].to_i,
+                  @log[k + 7], @log[k + 8], @log[k + 9], @log[k + 10].to_i, @log[k + 11], @log[k + 12],
+                  @log[k + 13].to_i, @log[k + 14], @log[k + 15])
+      j += 1
+    end
+    s
   end
 
   #: (Float) -> void
