@@ -10,10 +10,12 @@
 #  2. breakaway: turning on the spot each way, both wheels' duty ramps up
 #     from 0 at CAL_BREAK_RATE until the wheel has turned CAL_BREAK_COUNTS:
 #     the duty that starts it (static friction), for each wheel and direction
-#  3. friction: turning on the spot each way, a PI holds both wheels at each of
-#     CAL_KIN_SPEEDS for CAL_KIN_HOLD_S; a line through the duty each took
-#     (duty = friction + speed / speed per duty) gives the friction that keeps
-#     the wheel turning and its speed per duty, for each wheel and direction
+#  3. friction: turning on the spot each way, a PI drives both wheels toward each
+#     of CAL_KIN_SPEEDS for CAL_KIN_HOLD_S; a line through the duty and the speed
+#     each wheel took over the last CAL_KIN_AVG_S (duty = friction + speed /
+#     speed per duty: what it did, whether or not it reached the speed) gives the
+#     friction that keeps the wheel turning and its speed per duty, for each
+#     wheel and direction
 #  4. turn: CAL_TURN_RAD on the spot each way by the encoders, on what it has
 #     measured so far; SLAM says how far the rover really turned
 #  5. distance: CAL_STRAIGHT_M ahead and back by the encoders; SLAM says how
@@ -251,8 +253,9 @@ class Calibrator
 
     2.times do |i|
       v = @sum_speed[i] / @n
-      if v < speed * 0.5
-        abort_with(drive, format("the %s wheel did not hold %.3f m/s (%.3f)", WHEEL_NAMES[i], speed, v))
+      # the line goes through what the wheel did, so it need not have reached speed: only turned
+      if v < CAL_KIN_MIN_SPEED
+        abort_with(drive, format("the %s wheel hardly turned when held at %.3f m/s (%.3f)", WHEEL_NAMES[i], speed, v))
         return
       end
       if i == 0
@@ -272,6 +275,17 @@ class Calibrator
 
     2.times do |i|
       s = wheel_dir(i, dir)
+      xs = i == 0 ? @lx : @rx
+      lo = xs[0]
+      hi = xs[0]
+      xs.each do |x|
+        lo = x if x < lo
+        hi = x if x > hi
+      end
+      if hi - lo < CAL_KIN_MIN_SPREAD
+        abort_with(drive, format("the %s wheel turned at %.3f to %.3f m/s, too close to draw a line", WHEEL_NAMES[i], lo, hi))
+        return
+      end
       fit = i == 0 ? line(@lx, @ly) : line(@rx, @ry)
       f = fit[0]
       per = fit[1] > 0.0 ? 1.0 / fit[1] : 0.0
