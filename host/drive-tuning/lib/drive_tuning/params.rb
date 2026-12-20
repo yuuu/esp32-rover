@@ -11,7 +11,7 @@ module DriveTuning
       f_straight_lf f_straight_lb f_straight_rf f_straight_rb
       f_breakaway_lf f_breakaway_lb f_breakaway_rf f_breakaway_rb
     ].freeze
-    DEFAULTS = [1.5, 6.0, 0.1, 0.3, 0.60, 0.5, 6.0, 0.3, 2.5, 0.3, 0.0, 1.0, 1.0,
+    DEFAULTS = [1.5, 6.0, 0.1, 0.3, 0.85, 0.5, 6.0, 0.3, 2.5, 0.3, 0.0, 1.0, 1.0,
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0].freeze
     # four at once: f_turn=0.1 sets f_turn_lf, _lb, _rf and _rb
     GROUPS = %w[f_turn f_straight f_breakaway].freeze

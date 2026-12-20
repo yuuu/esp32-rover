@@ -13,7 +13,7 @@
 module SimWorld
   DT = 0.001
   MOTOR_TAU = 0.05 # s, the motors' time constant
-  MAX_SPEED = 0.62 # m/s at full duty (rover_config.rb assumes 0.60)
+  MAX_SPEED = 0.87 # m/s at full duty (rover_config.rb assumes 0.85)
 
   @time = 0.0
   @duty = Hash.new(100.0) # by pin: percent

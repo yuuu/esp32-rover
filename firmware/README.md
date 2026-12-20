@@ -12,6 +12,7 @@ project written in both languages has the same name in each. Add new projects th
 | [`ruby/slam-bridge`](ruby/slam-bridge/) | Ruby (espinel, ESP-IDF v6.1) | The same SLAM bridge in Ruby |
 | [`ruby/slam-standalone`](ruby/slam-standalone/) | Ruby (espinel, ESP-IDF v6.1) | Shuttles between two points with SLAM on the rover itself, no PC (taught from a phone's browser) |
 | [`ruby/slam-bench`](ruby/slam-bench/) | Ruby (espinel, ESP-IDF v6.1) | Measures whether the host's SLAM can run on the rover itself (no driving) |
+| [`ruby/drive-tuning`](ruby/drive-tuning/) | Ruby (espinel, ESP-IDF v6.1) | A test bench for the wheel control, driven over Wi-Fi by `host/drive-tuning` |
 
 ## Shared code
 - `c/components/rover/` is an ESP-IDF component the C projects share: motors (`motor`), encoders
