@@ -54,7 +54,10 @@ how it was taught (where Reset start position was last pressed). Put it back the
 `/api/log` answers the last 60 s of the slam VM's reports as CSV, ten a second: the command, the
 pose, the navigator's state, the point it steers for and how far off the heading, the paths it
 has planned, the wheels' measured velocities, how old the report's pose is and the longest SLAM
-step and navigator update behind it. With `WIFI_MODE = :sta` a PC on the same network can fetch
+step and navigator update behind it; then the nearest scan point in the corridor ahead (`front_x`,
+`front_y` in the robot frame, `front_x` -1 for none: what stops it within 25 cm), and the last
+plan's time, the cells it searched and whether it went on to the whole map (`plan_full`). A gap in
+`t` is a time the slam VM sent nothing, and main.rb stopped the wheels after 500 ms of it. With `WIFI_MODE = :sta` a PC on the same network can fetch
 it (`curl http://<address>/api/log`). Fetch it while the rover is stopped or waiting at an end:
 the 50 KB answer holds the 10 ms loop up while it goes out.
 

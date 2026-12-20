@@ -24,7 +24,10 @@ class Navigator
   TURN_DONE = 15.0 * Math::PI / 180    # until it is within this
   STOP_DISTANCE_M = 0.25   # stop for anything this close ahead (from the centre)
   CORRIDOR_M = 0.065 + 0.03 # half the width "ahead" covers: the rover's radius and a little
-  REPLAN_S = 2.0           # plan again this often while driving
+  REPLAN_S = 2.0           # plan again this often while driving,
+  SWITCH_GAIN = 0.8        # and take the new path only if it costs less than this times the one
+                           # being followed (or that one no longer fits): replans then stop
+                           # reshaping the way at every turn of the cost map
   RETRY_S = 1.0            # and this often while blocked or without a path
   DWELL_S = 2.0            # wait this long at each end
   ALIGN_DONE = 3.0 * Math::PI / 180 # go_home!: turn on the start until within this of its heading
@@ -46,6 +49,14 @@ class Navigator
   # for /api/log: the point it last steered for, how far off the heading, and the paths planned
   attr_reader :lx, :ly, :alpha #: Float
   attr_reader :plans #: Integer
+  # for /api/log: the last plan's time [ms], the cells it searched and
+  # whether it went on to the whole map; the nearest scan point in the
+  # corridor ahead, at any distance (front_x < 0: none) [m, robot frame]
+  attr_reader :plan_ms #: Float
+  attr_reader :plan_cells #: Integer
+  attr_reader :plan_full #: bool
+  attr_reader :plan_kept #: bool
+  attr_reader :front_x, :front_y #: Float
 
   #: (IntSlam::FPose, IntSlam::FPose) -> void
   def initialize(start, goal)
@@ -71,6 +82,13 @@ class Navigator
     @ly = 0.0
     @alpha = 0.0
     @plans = 0
+    @plan_ms = 0.0
+    @plan_cells = 0
+    @plan_full = false
+    @plan_kept = false
+    @front_x = -1.0
+    @front_y = 0.0
+    @front_u = -1
   end
 
   def active? = @state != IDLE
@@ -113,6 +131,8 @@ class Navigator
     @v = 0.0
     @w = 0.0
     return if @state == IDLE
+
+    front(xs, ys, map)
     return align(pose) if @state == ALIGNING
 
     if @state == DWELL
@@ -143,7 +163,7 @@ class Navigator
     @final = false if to_target > FINAL_LEAVE_M
     if to_target < FINAL_M || @final
       v, w = close_in(pose, target, to_target)
-      if v > 0.0 && blocked?(xs, ys, map, to_target + 0.08)
+      if v > 0.0 && blocked?(map, to_target + 0.08)
         @state = BLOCKED
         return
       end
@@ -159,7 +179,7 @@ class Navigator
 
     v, w = follow(pose, to_target)
     ahead = to_target + 0.08 < STOP_DISTANCE_M ? to_target + 0.08 : STOP_DISTANCE_M
-    if v > 0.0 && blocked?(xs, ys, map, ahead)
+    if v > 0.0 && blocked?(map, ahead)
       @state = BLOCKED
       @next_plan = now if @next_plan > now + RETRY_S # plan around it soon
       return
@@ -243,7 +263,37 @@ class Navigator
       @oj << map.cell(py + ((s * x + c * y) >> IntSlam::Q))
       k += 1
     end
+    # the path being followed, from the rover on, in case the new one is no better
+    old_x = [0.0]
+    old_y = [0.0]
+    old_x.clear
+    old_y.clear
+    n = @planner.path_x.size
+    if @has_path && @state == DRIVING && n > 0 &&
+       @planner.path_x[n - 1] == target.x && @planner.path_y[n - 1] == target.y
+      old_x << pose.x
+      old_y << pose.y
+      k = @index
+      while k < @planner.path_x.size
+        old_x << @planner.path_x[k]
+        old_y << @planner.path_y[k]
+        k += 1
+      end
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     @has_path = @planner.plan(map, pose.x, pose.y, target.x, target.y, @oi, @oj)
+    @plan_kept = false
+    if @has_path && old_x.size > 1
+      was = @planner.path_cost(map, old_x, old_y)
+      now_cost = @planner.path_cost(map, @planner.path_x, @planner.path_y)
+      if was < Planner::INF && now_cost >= was * SWITCH_GAIN
+        @planner.keep(old_x, old_y)
+        @plan_kept = true
+      end
+    end
+    @plan_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
+    @plan_cells = @planner.cells
+    @plan_full = @planner.full
     @plans += 1
     @index = 0
     if @has_path
@@ -312,18 +362,31 @@ class Navigator
   end
 
   # Whether a point of the scan is in the corridor ahead, closer than ahead [m]
-  #: (Array[Integer], Array[Integer], IntSlam::Map, Float) -> bool
-  def blocked?(xs, ys, map, ahead)
-    lim = map.m_to_u(ahead)
+  # (front has found the nearest)
+  #: (IntSlam::Map, Float) -> bool
+  def blocked?(map, ahead)
+    @front_u >= 0 && @front_u < map.m_to_u(ahead)
+  end
+
+  # The nearest point of the scan in the corridor ahead, at any distance
+  #: (Array[Integer], Array[Integer], IntSlam::Map) -> void
+  def front(xs, ys, map)
     half = map.m_to_u(CORRIDOR_M)
+    best = -1
+    by = 0
     k = 0
     while k < xs.size
       x = xs[k]
       y = ys[k]
-      return true if x > 0 && x < lim && y < half && y > -half
+      if x > 0 && y < half && y > -half && (best < 0 || x < best)
+        best = x
+        by = y
+      end
       k += 1
     end
-    false
+    @front_u = best
+    @front_x = best < 0 ? -1.0 : map.u_to_m(best)
+    @front_y = best < 0 ? 0.0 : map.u_to_m(by)
   end
 
   def path_length

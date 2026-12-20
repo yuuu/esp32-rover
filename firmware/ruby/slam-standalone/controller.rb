@@ -184,7 +184,8 @@ class Controller
   end
 
   LOG_N = 600   # /api/log: the last 60 s of reports
-  LOG_F = 16    # t, v, w, x, y, theta, nav, lx, ly, alpha, plans, measured v, w, lag, step, nav ms
+  LOG_F = 22    # t, v, w, x, y, theta, nav, lx, ly, alpha, plans, measured v, w, lag, step, nav ms,
+                # front x, y, plan ms, plan cells, whole map, kept
 
   #: (Float, untyped, Float, Float, Integer) -> void
   def log(t, r, mv, mw, t_ms)
@@ -205,6 +206,12 @@ class Controller
     @log[k + 13] = t_ms - r[13].to_i
     @log[k + 14] = r[14].to_f
     @log[k + 15] = r[15].to_f
+    @log[k + 16] = r[16].to_f
+    @log[k + 17] = r[17].to_f
+    @log[k + 18] = r[18].to_f
+    @log[k + 19] = r[19].to_f
+    @log[k + 20] = (r[8].to_i & Sense::PLAN_FULL) != 0 ? 1.0 : 0.0
+    @log[k + 21] = (r[8].to_i & Sense::PLAN_KEPT) != 0 ? 1.0 : 0.0
     @log_i = (@log_i + 1) % LOG_N
     @log_n += 1 if @log_n < LOG_N
   end
@@ -212,14 +219,15 @@ class Controller
   # The reports kept, oldest first, as CSV
   #: () -> String
   def log_csv
-    s = +"t,v,w,x,y,theta,nav,lx,ly,alpha,plans,mv,mw,lag_ms,step_ms,nav_ms\n"
+    s = +"t,v,w,x,y,theta,nav,lx,ly,alpha,plans,mv,mw,lag_ms,step_ms,nav_ms,front_x,front_y,plan_ms,plan_cells,plan_full,plan_kept\n"
     j = 0
     while j < @log_n
       k = ((@log_i - @log_n + j + LOG_N) % LOG_N) * LOG_F
-      s << format("%.2f,%.3f,%.3f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%.0f,%.0f\n",
+      s << format("%.2f,%.3f,%.3f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%.0f,%.0f,%.3f,%.3f,%.0f,%d,%d,%d\n",
                   @log[k], @log[k + 1], @log[k + 2], @log[k + 3], @log[k + 4], @log[k + 5], @log[k + 6].to_i,
                   @log[k + 7], @log[k + 8], @log[k + 9], @log[k + 10].to_i, @log[k + 11], @log[k + 12],
-                  @log[k + 13].to_i, @log[k + 14], @log[k + 15])
+                  @log[k + 13].to_i, @log[k + 14], @log[k + 15],
+                  @log[k + 16], @log[k + 17], @log[k + 18], @log[k + 19].to_i, @log[k + 20].to_i, @log[k + 21].to_i)
       j += 1
     end
     s

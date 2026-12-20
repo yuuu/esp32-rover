@@ -127,7 +127,9 @@ class Brain
   def report
     p = pose_now
     r = Sense.report(@v, @w, p.x, p.y, p.theta, @nav.state, @nav.legs, @nav.homes, @slam.started?,
-                     @nav.lx, @nav.ly, @nav.alpha, @nav.plans, @sense_t_ms, @rep_step_ms, @rep_nav_ms)
+                     @nav.lx, @nav.ly, @nav.alpha, @nav.plans, @sense_t_ms, @rep_step_ms, @rep_nav_ms,
+                     @nav.front_x, @nav.front_y, @nav.plan_ms, @nav.plan_cells, @nav.plan_full,
+                     @nav.plan_kept)
     @rep_step_ms = 0.0
     @rep_nav_ms = 0.0
     r
