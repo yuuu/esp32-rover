@@ -1,6 +1,0 @@
-[package]
-name = "drive-tuning"
-version = "0.1.0"
-
-[dependencies]
-rover = { path = "../packages/rover" }
