@@ -29,15 +29,12 @@ CAL_KIN_HOLD_S = 1.5       # each held this long,
 CAL_KIN_AVG_S = 0.6        # its last this long averaged
 CAL_KIN_KP = 2.0           # the PI that holds them (duty per m/s; per m/s per s)
 CAL_KIN_KI = 20.0
-CAL_KIN_MIN_SPEED = 0.005  # [m/s] a wheel slower than this held at a speed: the calibration fails,
-CAL_KIN_MIN_SPREAD = 0.01  # [m/s] and so do speeds this close together (no line through them)
+CAL_KIN_MIN_SPEED = 0.005  # [m/s] a wheel slower than this held at a speed: the calibration fails
 CAL_TURN_RAD = Math::PI    # turned each way by the encoders,
 CAL_TURN_RATE = 0.6        # [rad/s] at this rate, as the navigator turns
 CAL_STRAIGHT_M = 0.20      # driven ahead and back by the encoders,
 CAL_STRAIGHT_SPEED = 0.10  # [m/s] at this speed
 CAL_FRICTION_MAX = 0.8     # bounds of a believable measure
-CAL_SPEED_MIN = 0.15       # [m/s per duty]
-CAL_SPEED_MAX = 2.0
 CAL_SCALE_MIN = 0.7        # SLAM's distance or turn per the encoders'
 CAL_SCALE_MAX = 1.3
 

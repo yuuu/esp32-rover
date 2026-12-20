@@ -11,11 +11,10 @@
 #     from 0 at CAL_BREAK_RATE until the wheel has turned CAL_BREAK_COUNTS:
 #     the duty that starts it (static friction), for each wheel and direction
 #  3. friction: turning on the spot each way, a PI drives both wheels toward each
-#     of CAL_KIN_SPEEDS for CAL_KIN_HOLD_S; a line through the duty and the speed
-#     each wheel took over the last CAL_KIN_AVG_S (duty = friction + speed /
-#     speed per duty: what it did, whether or not it reached the speed) gives the
-#     friction that keeps the wheel turning and its speed per duty, for each
-#     wheel and direction
+#     of CAL_KIN_SPEEDS for CAL_KIN_HOLD_S; the duty each wheel took over the
+#     last CAL_KIN_AVG_S beyond what the motor needs for the speed it turned at
+#     (whether or not it reached the speed), averaged, is the friction that
+#     keeps the wheel turning, for each wheel and direction
 #  4. turn: CAL_TURN_RAD on the spot each way by the encoders, on what it has
 #     measured so far; SLAM says how far the rover really turned
 #  5. distance: CAL_STRAIGHT_M ahead and back by the encoders; SLAM says how
@@ -275,54 +274,25 @@ class Calibrator
 
     2.times do |i|
       s = wheel_dir(i, dir)
-      xs = i == 0 ? @lx : @rx
-      lo = xs[0]
-      hi = xs[0]
-      xs.each do |x|
-        lo = x if x < lo
-        hi = x if x > hi
-      end
-      if hi - lo < CAL_KIN_MIN_SPREAD
-        abort_with(drive, format("the %s wheel turned at %.3f to %.3f m/s, too close to draw a line", WHEEL_NAMES[i], lo, hi))
+      f = i == 0 ? friction_of(@lx, @ly) : friction_of(@rx, @ry)
+      f = 0.0 if f < 0.0 # a floor that holds the wheel less than the model's 0 friction
+      if f > CAL_FRICTION_MAX
+        abort_with(drive, format("the %s wheel's friction %.2f, out of bounds", WHEEL_NAMES[i], f))
         return
       end
-      fit = i == 0 ? line(@lx, @ly) : line(@rx, @ry)
-      f = fit[0]
-      per = fit[1] > 0.0 ? 1.0 / fit[1] : 0.0
-      if f < 0.0
-        f = 0.0 # a floor that holds the wheel less than the model's 0 friction
-      end
-      unless f <= CAL_FRICTION_MAX && per >= CAL_SPEED_MIN && per <= CAL_SPEED_MAX
-        abort_with(drive, format("the %s wheel's friction %.2f, %.2f m/s per duty, out of bounds", WHEEL_NAMES[i], f, per))
-        return
-      end
-      k = Calibration.index(i, s > 0)
-      @cal[Calibration::FRICTION + k] = f
-      @cal[Calibration::SPEED + k] = per
+      @cal[Calibration::FRICTION + Calibration.index(i, s > 0)] = f
     end
     done(t, drive)
   end
 
-  # Least squares y = a + b x: [a, b]
-  #: (Array[Float], Array[Float]) -> Array[Float]
-  def line(xs, ys)
-    n = xs.size
-    mx = 0.0
-    my = 0.0
-    n.times do |j|
-      mx += xs[j]
-      my += ys[j]
-    end
-    mx /= n
-    my /= n
-    sxy = 0.0
-    sxx = 0.0
-    n.times do |j|
-      sxy += (xs[j] - mx) * (ys[j] - my)
-      sxx += (xs[j] - mx) * (xs[j] - mx)
-    end
-    b = sxx > 0.0 ? sxy / sxx : 0.0
-    [my - b * mx, b]
+  # The duty beyond what the motor needs for each speed (WHEEL_SPEED_AT_FULL_DUTY), averaged:
+  # the friction. The speeds held are too slow and too close together to tell the motor's speed
+  # per duty from the friction's spread (on a mat a line through them came out flat)
+  #: (Array[Float], Array[Float]) -> Float
+  def friction_of(speeds, duties)
+    sum = 0.0
+    speeds.size.times { |j| sum += duties[j] - speeds[j] / WHEEL_SPEED_AT_FULL_DUTY }
+    sum / speeds.size
   end
 
   #: (Float, CalibratedDrive, Float, Float, Float, Integer) -> void

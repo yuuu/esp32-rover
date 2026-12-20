@@ -9,24 +9,23 @@ require "preferences"
 # An Array of Floats, with a value for each wheel and direction (lf = the
 # left wheel turning forward, lb = backward, rf, rb):
 #
-#   FRICTION   lf lb rf rb  the duty that keeps the wheel turning (kinetic friction)
+#   FRICTION   lf lb rf rb  the duty that keeps the wheel turning (kinetic friction),
+#                           beyond speed / WHEEL_SPEED_AT_FULL_DUTY
 #   BREAKAWAY  lf lb rf rb  the duty that starts it from still (static friction)
-#   SPEED      lf lb rf rb  [m/s] per duty above the friction: duty = friction + speed / SPEED
 #   LINEAR, ROTATION        how far the rover really moved and turned, per what the
 #                           encoders count (1.0: as WHEEL_DIAMETER_M and TRACK_WIDTH_M say)
 #
-# The defaults are what the rover package's Drive assumes: no friction,
-# WHEEL_SPEED_AT_FULL_DUTY, and the encoders taken at their word.
+# The defaults are what the rover package's Drive assumes: no friction, and
+# the encoders taken at their word.
 module Calibration
   NAMESPACE = "rover"
   KEY = "calibration"
 
   FRICTION = 0
   BREAKAWAY = 4
-  SPEED = 8
-  LINEAR = 12
-  ROTATION = 13
-  SIZE = 14
+  LINEAR = 8
+  ROTATION = 9
+  SIZE = 10
 
   # Index of wheel i's (0 left, 1 right) value for turning forward (or backward)
   def self.index(i, forward) = i * 2 + (forward ? 0 : 1)
@@ -34,7 +33,6 @@ module Calibration
   #: () -> Array[Float]
   def self.defaults
     c = Array.new(SIZE, 0.0)
-    4.times { |k| c[SPEED + k] = WHEEL_SPEED_AT_FULL_DUTY }
     c[LINEAR] = 1.0
     c[ROTATION] = 1.0
     c
@@ -68,10 +66,8 @@ module Calibration
 
   #: (Array[Float]) -> String
   def self.describe(c)
-    format("friction L %.2f/%.2f R %.2f/%.2f (breakaway L %.2f/%.2f R %.2f/%.2f), " \
-           "speed per duty L %.2f/%.2f R %.2f/%.2f m/s, distance x%.3f, turn x%.3f",
+    format("friction L %.2f/%.2f R %.2f/%.2f (breakaway L %.2f/%.2f R %.2f/%.2f), distance x%.3f, turn x%.3f",
            c[FRICTION], c[FRICTION + 1], c[FRICTION + 2], c[FRICTION + 3],
-           c[BREAKAWAY], c[BREAKAWAY + 1], c[BREAKAWAY + 2], c[BREAKAWAY + 3],
-           c[SPEED], c[SPEED + 1], c[SPEED + 2], c[SPEED + 3], c[LINEAR], c[ROTATION])
+           c[BREAKAWAY], c[BREAKAWAY + 1], c[BREAKAWAY + 2], c[BREAKAWAY + 3], c[LINEAR], c[ROTATION])
   end
 end

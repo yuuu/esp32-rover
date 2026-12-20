@@ -3,7 +3,7 @@
 # The rover package's Drive, run on the floor's calibration (calibration.rb):
 #
 # - Each wheel's feedforward is its friction on this floor (toward the target)
-#   plus the target over the floor's speed per duty, so the PI only trims.
+#   on top of Drive's (the target over WHEEL_SPEED_AT_FULL_DUTY), so the PI only trims.
 #   A wheel still or nearly still (under BREAKAWAY_SPEED_RATIO of its target)
 #   gets the breakaway duty instead of the friction, to start without the
 #   PI having to wind up: a mat holds a still wheel harder than a turning one.
@@ -100,7 +100,7 @@ class CalibratedDrive < Drive
     if @speed[i].abs < target.abs * BREAKAWAY_SPEED_RATIO || (target > 0.0) != (@speed[i] > 0.0)
       friction = @cal[Calibration::BREAKAWAY + k]
     end
-    ff = target / @cal[Calibration::SPEED + k]
+    ff = target / WHEEL_SPEED_AT_FULL_DUTY
     target > 0.0 ? ff + friction : ff - friction
   end
 end

@@ -60,11 +60,11 @@ defaults the rover is slow to start a turn there and goes on turning after it.
 Put the rover where it will run, with 30 cm clear ahead and behind, wait for the map, and press
 Calibrate for this floor (twice). In about 30 s it turns on the spot each way and drives 20 cm
 ahead and back, measuring for each wheel and direction the duty that starts it (static friction),
-the duty that keeps it turning (kinetic friction) and its speed per duty above that, then how far
+the duty that keeps it turning (kinetic friction, beyond what the motor needs for the speed), then how far
 the rover really turned and went by SLAM per what the encoders counted. The line below the buttons
 says what it is doing and, at the end, what it found; the console prints it too. The flash keeps
 it until the next calibration, and every boot runs on it (`CalibratedDrive`): each wheel's
-feedforward is its friction on this floor plus the target over its speed per duty (the breakaway
+feedforward is its friction on this floor on top of the target over `WHEEL_SPEED_AT_FULL_DUTY` (the breakaway
 duty while the wheel is still), and the odometry and the targets are scaled to what the rover
 really does. An arrow, Stop calibrating or BOOT stops it and keeps the old calibration, and so does
 a measure out of bounds (the `CAL_*` settings in `standalone_config.rb`). With no calibration stored
@@ -105,7 +105,7 @@ that it goes out in one write.
 | `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
-| `calibration.rb` | the floor's calibration (friction, speed per duty, odometry scale) and its place in the flash |
+| `calibration.rb` | the floor's calibration (friction, odometry scale) and its place in the flash |
 | `calibrated_drive.rb` | `CalibratedDrive`, the rover package's `Drive` run on the calibration |
 | `calibrator.rb` | `Calibrator`, the page's Calibrate: measures the floor (`sim/calibrate.rb` runs it in CRuby) |
 | `standalone_config.rb` | the parameters |
@@ -188,7 +188,7 @@ ruby sim/calibrate.rb                                   # a mat: static 0.4, kin
 ruby sim/calibrate.rb --static 0.02 --kinetic 0.02 --slip 1  # a wooden floor
 ```
 
-On the mat it measures friction 0.30, 0.63 m/s per duty (0.62 in the model) and x0.900 in 35 s;
+On the mat it measures friction 0.30 and x0.900 in 36 s;
 after a 2 s turn on the spot at 0.8 rad/s, `Drive` had turned 26° of 92° and went on 55° after
 driving off, `CalibratedDrive` 95° and 8° back (the wheel that turned backward has to stop and
 break away again). On the wooden floor both turn 87° and `CalibratedDrive` goes on 0.5° (`Drive` 5°).

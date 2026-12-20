@@ -70,8 +70,9 @@ end
 result = cal.take_result
 puts format("took %.1f s", t)
 if result
-  puts format("expected: friction %.2f, speed per duty %.2f m/s, distance and turn x%.2f",
-              opts[:kinetic], SimWorld::MAX_SPEED, opts[:slip])
+  puts format("expected: friction %.2f (and a little less: the model's motor is %.2f m/s at full duty, " \
+              "the calibration's %.2f), distance and turn x%.2f",
+              opts[:kinetic], SimWorld::MAX_SPEED, WHEEL_SPEED_AT_FULL_DUTY, opts[:slip])
 end
 
 # A turn on the spot at the navigator's rate, then off at its speed: how far it goes on turning
