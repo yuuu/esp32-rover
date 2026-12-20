@@ -1,7 +1,0 @@
-#!/usr/bin/env ruby
-# frozen_string_literal: true
-
-# Tests on the rover running firmware/ruby/drive-tuning: lib/drive_tuning/cli.rb lists them.
-require_relative "../lib/drive_tuning/cli"
-
-DriveTuning::CLI.run(ARGV)

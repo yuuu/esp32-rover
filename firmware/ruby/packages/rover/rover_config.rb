@@ -34,11 +34,8 @@ ENC_COUNTS_PER_REV = 7 * 50 * 4
 
 # ================================================================ Control
 CONTROL_PERIOD_MS = 10
-# Wheel speed per duty (for feedforward): the slope of speed against duty, measured with
-# firmware/ruby/drive-tuning on a wooden floor, a mat and the wheels in the air alike. Each wheel
-# also needs some duty before it turns at all (its friction: 0.05 in the air, 0.14 on a wooden
-# floor, 0.25 to 0.29 on a mat), which Drive leaves to the PI loop
-WHEEL_SPEED_AT_FULL_DUTY = 0.85 # [m/s]
+# Approximate wheel speed at duty 1.0 (for feedforward; tune on the robot)
+WHEEL_SPEED_AT_FULL_DUTY = 0.60 # [m/s]
 WHEEL_KP = 1.5                  # speed error [m/s] -> duty
 WHEEL_KI = 6.0
 WHEEL_SPEED_LPF = 0.3           # low-pass filter on measured speed (1 disables it)

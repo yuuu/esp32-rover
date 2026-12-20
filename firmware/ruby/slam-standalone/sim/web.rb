@@ -62,7 +62,7 @@ loop do
     brain.sense(msg.t_ms, msg.x, msg.y, msg.theta, msg.mode, msg.has_goal?,
                 IntSlam::FPose.new(msg.sx, msg.sy, msg.stheta),
                 IntSlam::FPose.new(msg.gx, msg.gy, msg.gtheta), msg.bytes)
-    controller.report(brain.report, t, 0.0, 0.0, t_ms) if brain.command_due?(t_ms)
+    controller.report(brain.report, t) if brain.command_due?(t_ms)
     if t_ms >= next_map
       controller.map = brain.map_json
       next_map = t_ms + MAP_PERIOD_MS

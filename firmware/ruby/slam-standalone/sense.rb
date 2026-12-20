@@ -16,10 +16,7 @@
 # where the slam VM sees the rover.
 #
 #   v [m/s], w [rad/s], x, y [m], theta [rad]: float32;  the navigator's state: uint8;
-#   legs: uint16;  homes, flags: uint8;  the point it steers for x, y [m] and how far off the
-#   heading it is [rad]: float32;  the paths it has planned: uint16;  the t_ms of the :sense
-#   message it answers: int32;  the longest SLAM step and navigator update since the last
-#   report [ms]: float32 (for /api/log)
+#   legs: uint16;  homes, flags: uint8
 module Sense
   HEADER = "l<l<l<l<CCl<l<l<l<l<l<"
   HEADER_SIZE = 42
@@ -66,15 +63,14 @@ module Sense
     def has_goal? = (@flags & HAS_GOAL) != 0
   end
 
-  REPORT = "e5CvCCe3vl<e2"
+  REPORT = "e5CvCC"
   STARTED = 0x01 # report flags: SLAM has its first scan (the pose is the map's)
 
-  def self.report(v, w, x, y, theta, nav_state, legs, homes, started, lx, ly, alpha, plans, t_ms, step_ms, nav_ms)
-    [v, w, x, y, theta, nav_state, legs & 0xffff, homes & 0xff, started ? STARTED : 0,
-     lx, ly, alpha, plans & 0xffff, t_ms, step_ms, nav_ms].pack(REPORT)
+  def self.report(v, w, x, y, theta, nav_state, legs, homes, started)
+    [v, w, x, y, theta, nav_state, legs & 0xffff, homes & 0xff, started ? STARTED : 0].pack(REPORT)
   end
 
-  # [v, w, x, y, theta, nav_state, legs, homes, flags, lx, ly, alpha, plans, t_ms, step_ms, nav_ms]
+  # [v, w, x, y, theta, nav_state, legs, homes, flags] from a report
   def self.decode_report(str)
     str.unpack(REPORT)
   end
