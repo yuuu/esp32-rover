@@ -163,7 +163,7 @@ class Navigator
     @final = false if to_target > FINAL_LEAVE_M
     if to_target < FINAL_M || @final
       v, w = close_in(pose, target, to_target)
-      if v > 0.0 && blocked?(map, to_target + 0.08)
+      if v > 0.0 && blocked?(xs, ys, map, to_target)
         @state = BLOCKED
         return
       end
@@ -178,8 +178,7 @@ class Navigator
     return unless @has_path
 
     v, w = follow(pose, to_target)
-    ahead = to_target + 0.08 < STOP_DISTANCE_M ? to_target + 0.08 : STOP_DISTANCE_M
-    if v > 0.0 && blocked?(map, ahead)
+    if v > 0.0 && blocked?(xs, ys, map, to_target)
       @state = BLOCKED
       @next_plan = now if @next_plan > now + RETRY_S # plan around it soon
       return
@@ -361,11 +360,29 @@ class Navigator
     [v, w]
   end
 
-  # Whether a point of the scan is in the corridor ahead, closer than ahead [m]
-  # (front has found the nearest)
-  #: (IntSlam::Map, Float) -> bool
-  def blocked?(map, ahead)
-    @front_u >= 0 && @front_u < map.m_to_u(ahead)
+  # Whether a point of the scan is where the rover is about to go: in the
+  # corridor ahead within STOP_DISTANCE_M, or, with the target closer than
+  # that, within the corridor up to the target and the half disc of the
+  # corridor's width beyond it, which is all the rover sweeps on its way
+  # there. A point beside the target, as on a goal taught next to a wall, is
+  # then no longer in the way.
+  #: (Array[Integer], Array[Integer], IntSlam::Map, Float) -> bool
+  def blocked?(xs, ys, map, to_target)
+    return @front_u >= 0 && @front_u < map.m_to_u(STOP_DISTANCE_M) if to_target >= STOP_DISTANCE_M
+
+    lim = map.m_to_u(to_target)
+    half = map.m_to_u(CORRIDOR_M)
+    k = 0
+    while k < xs.size
+      x = xs[k]
+      y = ys[k]
+      if x > 0 && y < half && y > -half
+        return true if x < lim
+        return true if (x - lim) * (x - lim) + y * y < half * half
+      end
+      k += 1
+    end
+    false
   end
 
   # The nearest point of the scan in the corridor ahead, at any distance
