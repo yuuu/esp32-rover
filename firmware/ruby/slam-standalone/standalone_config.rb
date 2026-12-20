@@ -14,6 +14,8 @@ MANUAL_TURN_RATE = 0.8     # as the navigator's: the scans are not corrected for
 MAX_SPEED = 0.30           # limits on the commanded velocities [m/s], [rad/s]
 MAX_TURN_RATE = 2.5
 LINEAR_ACCEL = 0.50        # [m/s^2]
+WHEEL_FRICTION = 0.14      # Drive#friction: the duty a wheel needs to turn at all on this floor
+                           # (0.14 a wooden floor, 0.25 to 0.29 a mat)
 ANGULAR_ACCEL = 6.0        # [rad/s^2]
 
 # ---------------------------------------------------------------- the two VMs

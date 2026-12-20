@@ -116,6 +116,7 @@ internal_ram("with the slam VM")
 puts route.nil? ? "No route stored: drive the rover to the goal from the page and set it there" : "Route: #{Route.describe(route)}"
 
 drive = Drive.new
+drive.friction = WHEEL_FRICTION
 drive.stop
 controller = Controller.new(route)
 web = nil

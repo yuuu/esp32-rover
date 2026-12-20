@@ -40,8 +40,11 @@
 
 // ================================================================ Control
 #define CONTROL_PERIOD_MS 10
-// Approximate wheel speed at duty 1.0 (for feedforward; tune on the robot)
-#define WHEEL_SPEED_AT_FULL_DUTY 0.60f   // [m/s]
+// Wheel speed per duty (for feedforward): the slope of speed against duty, measured with the
+// drive-tuning bench on a wooden floor, a mat and the wheels in the air alike. Each wheel also
+// needs some duty before it turns at all (0.14 on a wooden floor, 0.25 to 0.29 on a mat), which
+// the C drive leaves to the PI loop
+#define WHEEL_SPEED_AT_FULL_DUTY 0.85f   // [m/s]
 #define WHEEL_KP 1.5f                    // speed error [m/s] -> duty
 #define WHEEL_KI 6.0f
 #define WHEEL_SPEED_LPF 0.3f             // low-pass filter on measured speed (1 disables it)
