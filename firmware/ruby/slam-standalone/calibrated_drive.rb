@@ -3,10 +3,14 @@
 # The rover package's Drive, run on the floor's calibration (calibration.rb):
 #
 # - Each wheel's feedforward is its friction on this floor (toward the target)
-#   on top of Drive's (the target over WHEEL_SPEED_AT_FULL_DUTY), so the PI only trims.
-#   A wheel still or nearly still (under BREAKAWAY_SPEED_RATIO of its target)
-#   gets the breakaway duty instead of the friction, to start without the
-#   PI having to wind up: a mat holds a still wheel harder than a turning one.
+#   on top of Drive's (the target over WHEEL_SPEED_AT_FULL_DUTY), so the PI only
+#   trims. Turning on the spot takes far more than driving straight (the tyres
+#   scrub sideways and the caster swings), so the friction is the turning one
+#   and the straight one mixed as the wheel's target is made of the turn and of
+#   the forward speed. A wheel still or nearly still (under
+#   BREAKAWAY_SPEED_RATIO of its target) gets the breakaway duty in place of
+#   the turning friction, to start without the PI having to wind up: a mat
+#   holds a still wheel harder than a turning one.
 # - A wheel's integral is cleared when its target turns around: on a mat it
 #   was holding the wheel against friction the other way, and it kept the
 #   rover turning for most of a second after a turn on the spot.
@@ -23,6 +27,8 @@ class CalibratedDrive < Drive
     super
     @cal = Calibration.defaults
     @last_sign = [0, 0]
+    @lin = 0.0  # each wheel's target is lin -+ turn
+    @turn = 0.0
   end
 
   #: (Array[Float]) -> void
@@ -37,8 +43,10 @@ class CalibratedDrive < Drive
   def set(v, w)
     lin = v / @cal[Calibration::LINEAR]
     rot = w / @cal[Calibration::ROTATION]
-    @target[0] = lin - rot * TRACK_WIDTH_M / 2.0
-    @target[1] = lin + rot * TRACK_WIDTH_M / 2.0
+    @lin = lin
+    @turn = rot * TRACK_WIDTH_M / 2.0
+    @target[0] = lin - @turn
+    @target[1] = lin + @turn
     @stopped = false
   end
 
@@ -96,10 +104,13 @@ class CalibratedDrive < Drive
     return 0.0 if target == 0.0
 
     k = Calibration.index(i, target > 0.0)
-    friction = @cal[Calibration::FRICTION + k]
+    turning = @cal[Calibration::TURN + k]
     if @speed[i].abs < target.abs * BREAKAWAY_SPEED_RATIO || (target > 0.0) != (@speed[i] > 0.0)
-      friction = @cal[Calibration::BREAKAWAY + k]
+      turning = @cal[Calibration::BREAKAWAY + k]
     end
+    # how much of the target is the turn: 1 turning on the spot, 0 driving straight
+    share = @turn.abs / (@turn.abs + @lin.abs)
+    friction = turning * share + @cal[Calibration::STRAIGHT + k] * (1.0 - share)
     ff = target / WHEEL_SPEED_AT_FULL_DUTY
     target > 0.0 ? ff + friction : ff - friction
   end

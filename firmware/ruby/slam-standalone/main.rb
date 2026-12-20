@@ -165,6 +165,7 @@ v = 0.0
 w = 0.0
 pressed_at = -1.0
 long_done = false
+button_up = false # BOOT seen up since boot
 pending = "".b
 sense_ticks = 0
 memory_ticks = 0
@@ -178,8 +179,11 @@ loop do
   t_ms = ((t - started) * 1000).to_i
   drive.tick(DT)
 
-  # BOOT: a click starts or stops, a long press forgets the route
-  if button.pressed?
+  # BOOT: a click starts or stops, a long press forgets the route. Only once it
+  # has been seen up: a serial monitor that resets the board through USB may
+  # hold BOOT's pin (GPIO0) down after the reset, which took for a long press
+  button_up = true unless button.pressed?
+  if button_up && button.pressed?
     pressed_at = t if pressed_at < 0
     if !long_done && t - pressed_at >= LONG_PRESS_S
       long_done = true

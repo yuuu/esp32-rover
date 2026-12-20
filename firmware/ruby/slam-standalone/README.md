@@ -55,21 +55,25 @@ how it was taught (where Reset start position was last pressed). Put it back the
 A mat or a carpet holds the wheels far harder than a wooden floor: on one mat a wheel needed duty
 0.3 to keep turning at the navigator's slow speeds, where the wheel control assumes none, and the
 encoders counted 11% more than the rover really moved and turned (the tyres sink in). On the
-defaults the rover is slow to start a turn there and goes on turning after it.
+defaults the rover is slow to start a turn there and goes on turning after it. Turning on the spot
+also takes far more than driving straight, on any floor (the tyres scrub sideways and the caster
+swings): 0.12 to 0.16 on a wooden floor, where driving straight needs next to nothing.
 
 Put the rover where it will run, with 30 cm clear ahead and behind, wait for the map, and press
-Calibrate for this floor (twice). In about 30 s it turns on the spot each way and drives 20 cm
-ahead and back, measuring for each wheel and direction the duty that starts it (static friction),
-the duty that keeps it turning (kinetic friction, beyond what the motor needs for the speed), then how far
-the rover really turned and went by SLAM per what the encoders counted. The line below the buttons
+Calibrate for this floor (twice). In about 40 s it turns on the spot each way and drives about
+16 cm ahead and back, measuring for each wheel and direction the duty that starts it turning on
+the spot (static friction), the duty that keeps it turning there and the one that keeps it
+driving straight (kinetic friction, beyond what the motor needs for the speed), then how far the
+rover really turned and went by SLAM per what the encoders counted. The line below the buttons
 says what it is doing and, at the end, what it found; the console prints it too. The flash keeps
 it until the next calibration, and every boot runs on it (`CalibratedDrive`): each wheel's
-feedforward is its friction on this floor on top of the target over `WHEEL_SPEED_AT_FULL_DUTY` (the breakaway
-duty while the wheel is still), and the odometry and the targets are scaled to what the rover
-really does. An arrow, Stop calibrating or BOOT stops it and keeps the old calibration, and so does
-a measure out of bounds (the `CAL_*` settings in `standalone_config.rb`). With no calibration stored
-the wheels run as the rover package's `Drive` runs them. Calibrate again when the rover moves to
-another floor.
+feedforward is its friction on this floor, the turning and the straight one mixed as its target
+is made of the turn and the forward speed (the breakaway duty in place of the turning one while
+the wheel is still), on top of the target over `WHEEL_SPEED_AT_FULL_DUTY`, and the odometry and
+the targets are scaled to what the rover really does. An arrow, Stop calibrating or BOOT stops it
+and keeps the old calibration, and so does a measure out of bounds (the `CAL_*` settings in
+`standalone_config.rb`). With no calibration stored the wheels run as the rover package's `Drive`
+runs them. Calibrate again when the rover moves to another floor.
 
 ## How it runs
 ```
@@ -105,7 +109,7 @@ that it goes out in one write.
 | `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
-| `calibration.rb` | the floor's calibration (friction, odometry scale) and its place in the flash |
+| `calibration.rb` | the floor's calibration (friction turning and straight, odometry scale) and its place in the flash |
 | `calibrated_drive.rb` | `CalibratedDrive`, the rover package's `Drive` run on the calibration |
 | `calibrator.rb` | `Calibrator`, the page's Calibrate: measures the floor (`sim/calibrate.rb` runs it in CRuby) |
 | `standalone_config.rb` | the parameters |
@@ -180,18 +184,19 @@ ruby sim/web.rb --route 2.3,1.5      # booted with a route stored: shuttles afte
 ```
 
 `sim/calibrate.rb` runs the calibration on the simulated motors of [`../sim`](../sim/) on a floor
-with friction and slip, SLAM's pose taken from where the rover really is (0.15 s late), and then
-turns on the spot and drives off with the package's `Drive` and with `CalibratedDrive`:
+with friction (more of it while turning on the spot: `--scrub`) and slip, SLAM's pose taken from
+where the rover really is (0.15 s late), then turns on the spot and drives off, and drives 3 s
+straight, with the package's `Drive` and with `CalibratedDrive`:
 
 ```sh
-ruby sim/calibrate.rb                                   # a mat: static 0.4, kinetic 0.3 (duty), slip x0.9
-ruby sim/calibrate.rb --static 0.02 --kinetic 0.02 --slip 1  # a wooden floor
+ruby sim/calibrate.rb --scrub 0.05                       # a mat: static 0.4, kinetic 0.3 (+0.05 on the spot), slip x0.9
+ruby sim/calibrate.rb --static 0.03 --kinetic 0.02 --slip 1 --scrub 0.12  # a wooden floor
 ```
 
-On the mat it measures friction 0.30 and x0.900 in 36 s;
-after a 2 s turn on the spot at 0.8 rad/s, `Drive` had turned 26° of 92° and went on 55° after
-driving off, `CalibratedDrive` 95° and 8° back (the wheel that turned backward has to stop and
-break away again). On the wooden floor both turn 87° and `CalibratedDrive` goes on 0.5° (`Drive` 5°).
+It measures what it was given in about 40 s. After a 2 s turn on the spot at 0.8 rad/s (92°),
+`Drive` had turned 19° on the mat and 62° on the wooden floor and went on 62° and 29° after
+driving off; `CalibratedDrive` turned 90° on both and went on 1.7°. Driving straight for 3 s it
+went 0.436 m of 0.428 on both (`Drive` 0.348 m on the mat).
 
 (host/slam's `bin/rover simulate --goal 2.3,1.5` stops 5 cm short instead: its navigator has no
 final approach.)

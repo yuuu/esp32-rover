@@ -9,23 +9,27 @@ require "preferences"
 # An Array of Floats, with a value for each wheel and direction (lf = the
 # left wheel turning forward, lb = backward, rf, rb):
 #
-#   FRICTION   lf lb rf rb  the duty that keeps the wheel turning (kinetic friction),
-#                           beyond speed / WHEEL_SPEED_AT_FULL_DUTY
-#   BREAKAWAY  lf lb rf rb  the duty that starts it from still (static friction)
+#   TURN       lf lb rf rb  the duty that keeps the wheel turning (kinetic friction) when
+#                           the rover turns on the spot, beyond speed / WHEEL_SPEED_AT_FULL_DUTY
+#   STRAIGHT   lf lb rf rb  the same when it drives straight: far less (no tyre scrubs
+#                           sideways, the caster does not swing)
+#   BREAKAWAY  lf lb rf rb  the duty that starts it from still, turning on the spot (static friction)
 #   LINEAR, ROTATION        how far the rover really moved and turned, per what the
 #                           encoders count (1.0: as WHEEL_DIAMETER_M and TRACK_WIDTH_M say)
 #
 # The defaults are what the rover package's Drive assumes: no friction, and
-# the encoders taken at their word.
+# the encoders taken at their word. An older calibration (another size) is
+# not loaded.
 module Calibration
   NAMESPACE = "rover"
   KEY = "calibration"
 
-  FRICTION = 0
-  BREAKAWAY = 4
-  LINEAR = 8
-  ROTATION = 9
-  SIZE = 10
+  TURN = 0
+  STRAIGHT = 4
+  BREAKAWAY = 8
+  LINEAR = 12
+  ROTATION = 13
+  SIZE = 14
 
   # Index of wheel i's (0 left, 1 right) value for turning forward (or backward)
   def self.index(i, forward) = i * 2 + (forward ? 0 : 1)
@@ -66,8 +70,10 @@ module Calibration
 
   #: (Array[Float]) -> String
   def self.describe(c)
-    format("friction L %.2f/%.2f R %.2f/%.2f (breakaway L %.2f/%.2f R %.2f/%.2f), distance x%.3f, turn x%.3f",
-           c[FRICTION], c[FRICTION + 1], c[FRICTION + 2], c[FRICTION + 3],
-           c[BREAKAWAY], c[BREAKAWAY + 1], c[BREAKAWAY + 2], c[BREAKAWAY + 3], c[LINEAR], c[ROTATION])
+    format("friction turning L %.2f/%.2f R %.2f/%.2f (breakaway L %.2f/%.2f R %.2f/%.2f), " \
+           "straight L %.2f/%.2f R %.2f/%.2f, distance x%.3f, turn x%.3f",
+           c[TURN], c[TURN + 1], c[TURN + 2], c[TURN + 3],
+           c[BREAKAWAY], c[BREAKAWAY + 1], c[BREAKAWAY + 2], c[BREAKAWAY + 3],
+           c[STRAIGHT], c[STRAIGHT + 1], c[STRAIGHT + 2], c[STRAIGHT + 3], c[LINEAR], c[ROTATION])
   end
 end
