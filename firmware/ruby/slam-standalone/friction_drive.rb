@@ -15,6 +15,11 @@
 # - The integral stops growing while the duty is pinned at full in the
 #   direction it pushes (anti-windup), so it does not overshoot once the
 #   wheel turns again. With that, it may grow to full duty by itself.
+# - When a wheel's target turns around (the rover stops turning on the spot
+#   and drives off, so the wheel that turned backward now turns forward), the
+#   integral changes sign: the friction it was overcoming now pushes the other
+#   way. Kept as it was, it held the wheel backward for most of a second on a
+#   mat, and the rover went on turning 25 to 40 degrees past where it stopped.
 # - It reports on the console when a wheel is held still (commanded but not
 #   turning for STALL_REPORT_S), when it turns again and at what duty, and
 #   when the duty stays at full: a wheel held at full duty wants more than
@@ -35,11 +40,15 @@ class FrictionDrive < Drive
     @stalled = [false, false]
     @full_s = [0.0, 0.0]    # how long the duty has been at full
     @full_told = [false, false]
+    @last_sign = [0, 0]     # the sign of the last nonzero target
   end
 
   def stop
     super
-    2.times { |i| @duty[i] = 0.0 }
+    2.times do |i|
+      @duty[i] = 0.0
+      @last_sign[i] = 0
+    end
   end
 
   def tick(dt)
@@ -55,6 +64,10 @@ class FrictionDrive < Drive
 
     2.times do |i|
       target = @target[i]
+      # the wheel's target turned around: the friction it overcomes now pushes the other way
+      sign = target > 0.0 ? 1 : (target < 0.0 ? -1 : 0)
+      @integral[i] = -@integral[i] if sign != 0 && @last_sign[i] != 0 && sign != @last_sign[i]
+      @last_sign[i] = sign if sign != 0
       err = target - @speed[i]
       ff = target / WHEEL_SPEED_AT_FULL_DUTY
       integral = @integral[i] + err * dt

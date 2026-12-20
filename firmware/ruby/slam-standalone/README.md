@@ -96,7 +96,8 @@ drives slowly (a wheel turns at 0.03 to 0.04 m/s when the rover turns on the spo
 package's PI took seconds to build up the duty a held wheel needs: turns ended short or
 overshot and it wove when driving straight. `FrictionDrive` (`friction_drive.rb`) raises the
 duty of a wheel that is commanded but has not turned for `STALL_GRACE_S` by `STALL_DUTY_RATE`
-per second, lets the integral reach full duty without winding up past it, and says on the
+per second, lets the integral reach full duty without winding up past it, turns the integral's
+sign around when a wheel's target does (a turn on the spot ending in driving off), and says on the
 console when a wheel is held still, when it turns again (and at what duty), and when it stays at
 full duty: that one is more than the motors give at 5 V, which only the hardware can help. On a
 free wheel it does what `Drive` does.
