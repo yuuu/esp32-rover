@@ -16,6 +16,29 @@ MAX_TURN_RATE = 2.5
 LINEAR_ACCEL = 0.50        # [m/s^2]
 ANGULAR_ACCEL = 6.0        # [rad/s^2]
 
+# ---------------------------------------------------------------- the floor (calibrated_drive.rb, calibrator.rb)
+BREAKAWAY_SPEED_RATIO = 0.3 # a wheel under this of its target gets the breakaway duty, not the friction
+# the page's Calibrate (calibrator.rb): about 30 s, turning on the spot and CAL_STRAIGHT_M ahead and back
+CAL_SETTLE_S = 1.5         # still this long first, and after each turn and run before SLAM is read
+CAL_PAUSE_S = 0.5          # braked this long between steps
+CAL_BREAK_RATE = 0.25      # [duty/s] the breakaway ramp
+CAL_BREAK_COUNTS = 10      # encoder counts that make a wheel turned (1.3 mm of tread)
+CAL_BREAK_MAX = 0.9        # a wheel still at this duty: the calibration fails
+CAL_KIN_SPEEDS = [0.05, 0.035, 0.02].freeze # [m/s] wheel speeds held to measure the friction (1.1 to 0.4 rad/s on the spot)
+CAL_KIN_HOLD_S = 1.2       # each held this long,
+CAL_KIN_AVG_S = 0.6        # its last this long averaged
+CAL_KIN_KP = 1.5           # the PI that holds them (duty per m/s; per m/s per s)
+CAL_KIN_KI = 6.0
+CAL_TURN_RAD = Math::PI    # turned each way by the encoders,
+CAL_TURN_RATE = 0.6        # [rad/s] at this rate, as the navigator turns
+CAL_STRAIGHT_M = 0.20      # driven ahead and back by the encoders,
+CAL_STRAIGHT_SPEED = 0.10  # [m/s] at this speed
+CAL_FRICTION_MAX = 0.8     # bounds of a believable measure
+CAL_SPEED_MIN = 0.15       # [m/s per duty]
+CAL_SPEED_MAX = 2.0
+CAL_SCALE_MIN = 0.7        # SLAM's distance or turn per the encoders'
+CAL_SCALE_MAX = 1.3
+
 # ---------------------------------------------------------------- the two VMs
 SENSE_PERIOD_MS = 20       # odometry and the X2's bytes to the slam VM at 50 Hz
 COMMAND_PERIOD_MS = 100    # the slam VM's commands at 10 Hz

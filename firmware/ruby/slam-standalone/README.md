@@ -31,9 +31,10 @@ no command came for 0.5 s), and three buttons:
 | Reset start position | make where the rover is now the start (in the same map, no restart) and clear the goal from the flash |
 | Set goal position | store where the rover is now (in the map) in the flash, as the goal |
 | Start auto driving | shuttle between the start and the goal, waiting 2 s at each end, first to whichever is farther. While it drives (or counts down to it after boot) the button reads **Stop auto driving** and stops it |
+| Calibrate for this floor | measure how the wheels behave on the floor the rover stands on and store it in the flash (below). While it runs the button above reads **Stop calibrating** |
 
-The first two ask for a second tap ("Tap again to confirm"; Set goal position only when it replaces a
-goal) instead of a dialog, which a phone's captive-portal sheet may not show, and say what they did
+Reset start position, Set goal position and Calibrate ask for a second tap ("Tap again to confirm"; Set
+goal position only when it replaces a goal) instead of a dialog, which a phone's captive-portal sheet may not show, and say what they did
 below the buttons. Pressing an arrow while the rover drives by itself takes over from it.
 
 1. **Teach.** Drive the rover where the start should be and press Reset start position (or power
@@ -49,6 +50,26 @@ below the buttons. Pressing an arrow while the rover drives by itself takes over
 The map is built anew on every boot, from where the rover is: **that place is the start**. The
 flash keeps the goal as seen from the start, so the rover finds it only because it starts where and
 how it was taught (where Reset start position was last pressed). Put it back the same way each time.
+
+### Calibrating for the floor
+A mat or a carpet holds the wheels far harder than a wooden floor: on one mat a wheel needed duty
+0.3 to keep turning at the navigator's slow speeds, where the wheel control assumes none, and the
+encoders counted 11% more than the rover really moved and turned (the tyres sink in). On the
+defaults the rover is slow to start a turn there and goes on turning after it.
+
+Put the rover where it will run, with 30 cm clear ahead and behind, wait for the map, and press
+Calibrate for this floor (twice). In about 30 s it turns on the spot each way and drives 20 cm
+ahead and back, measuring for each wheel and direction the duty that starts it (static friction),
+the duty that keeps it turning (kinetic friction) and its speed per duty above that, then how far
+the rover really turned and went by SLAM per what the encoders counted. The line below the buttons
+says what it is doing and, at the end, what it found; the console prints it too. The flash keeps
+it until the next calibration, and every boot runs on it (`CalibratedDrive`): each wheel's
+feedforward is its friction on this floor plus the target over its speed per duty (the breakaway
+duty while the wheel is still), and the odometry and the targets are scaled to what the rover
+really does. An arrow, Stop calibrating or BOOT stops it and keeps the old calibration, and so does
+a measure out of bounds (the `CAL_*` settings in `standalone_config.rb`). With no calibration stored
+the wheels run as the rover package's `Drive` runs them. Calibrate again when the rover moves to
+another floor.
 
 ## How it runs
 ```
@@ -67,7 +88,7 @@ algorithms are host/slam's, with every per-point step in Integers and typed with
 (`#:` comments): a Float is a software double on the ESP32-S3.
 
 The web server is polled from the 10 ms loop and never waits (`IO.select` with no timeout before
-every read); a request is one connection (`Connection: close`), and the page is small (5 KB) so
+every read); a request is one connection (`Connection: close`), and the page is small (6 KB) so
 that it goes out in one write.
 
 | File | |
@@ -84,6 +105,9 @@ that it goes out in one write.
 | `slam/navigator.rb` | shuttling and going home: pure pursuit, turning on the spot, stopping for obstacles; the last 15 cm straight at the point at 5 cm/s, stopping when it is no longer ahead |
 | `sense.rb` | the messages between the VMs |
 | `route.rb` | the route in the flash (espinel's `preferences` package) |
+| `calibration.rb` | the floor's calibration (friction, speed per duty, odometry scale) and its place in the flash |
+| `calibrated_drive.rb` | `CalibratedDrive`, the rover package's `Drive` run on the calibration |
+| `calibrator.rb` | `Calibrator`, the page's Calibrate: measures the floor (`sim/calibrate.rb` runs it in CRuby) |
 | `standalone_config.rb` | the parameters |
 | `spin.toml` | the project, with the [`rover`](../packages/rover/) package (below) |
 | `config.example.rb` | the Wi-Fi settings (the access point, or the network to join): copy it to `config.rb` (ignored by git) |
@@ -154,6 +178,20 @@ desktop browser (no captive portal there):
 ruby sim/web.rb                      # then open http://localhost:8080/
 ruby sim/web.rb --route 2.3,1.5      # booted with a route stored: shuttles after 10 s
 ```
+
+`sim/calibrate.rb` runs the calibration on the simulated motors of [`../sim`](../sim/) on a floor
+with friction and slip, SLAM's pose taken from where the rover really is (0.15 s late), and then
+turns on the spot and drives off with the package's `Drive` and with `CalibratedDrive`:
+
+```sh
+ruby sim/calibrate.rb                                   # a mat: static 0.4, kinetic 0.3 (duty), slip x0.9
+ruby sim/calibrate.rb --static 0.02 --kinetic 0.02 --slip 1  # a wooden floor
+```
+
+On the mat it measures friction 0.30, 0.63 m/s per duty (0.62 in the model) and x0.900 in 35 s;
+after a 2 s turn on the spot at 0.8 rad/s, `Drive` had turned 26° of 92° and went on 55° after
+driving off, `CalibratedDrive` 95° and 8° back (the wheel that turned backward has to stop and
+break away again). On the wooden floor both turn 87° and `CalibratedDrive` goes on 0.5° (`Drive` 5°).
 
 (host/slam's `bin/rover simulate --goal 2.3,1.5` stops 5 cm short instead: its navigator has no
 final approach.)

@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+# Runs Calibrator and CalibratedDrive in CRuby on the simulated motors of
+# ../../sim (SimWorld) on a floor of your choosing, with SLAM's pose taken
+# from where the rover really is (every COMMAND_PERIOD_MS, --lag s late).
+# Prints what it measured against the floor it was given, then how far the
+# rover goes on turning after a turn on the spot ends in driving off, with
+# the package's Drive and with CalibratedDrive on what was measured.
+#
+#   ruby firmware/ruby/slam-standalone/sim/calibrate.rb [--static 0.4] [--kinetic 0.3] [--slip 0.9] [--lag 0.15]
+#   (the defaults are a mat; --static 0 --kinetic 0 --slip 1 is an ideal floor)
+require "optparse"
+require_relative "../../sim/setup"
+require "rover"
+require_relative "../standalone_config"
+require_relative "../calibration"
+require_relative "../calibrated_drive"
+require_relative "../calibrator"
+
+opts = { static: 0.4, kinetic: 0.3, slip: 0.9, lag: 0.15 }
+OptionParser.new do |o|
+  o.on("--static D", Float, "static friction, in duty") { |v| opts[:static] = v }
+  o.on("--kinetic D", Float, "kinetic friction, in duty") { |v| opts[:kinetic] = v }
+  o.on("--slip R", Float, "how far the rover moves per what the wheels turn") { |v| opts[:slip] = v }
+  o.on("--lag S", Float, "how late SLAM's pose is") { |v| opts[:lag] = v }
+end.parse!
+SimWorld.floor(opts[:static], opts[:kinetic], opts[:slip])
+DT = CONTROL_PERIOD_MS / 1000.0
+
+def reset_world
+  SimWorld.truth.replace([0.0, 0.0, 0.0])
+end
+
+# SLAM's pose as the slam VM reports it: where the rover was lag s ago, every COMMAND_PERIOD_MS
+class FakeSlam
+  def initialize(lag)
+    @lag = lag
+    @hist = []
+    @pose = [0.0, 0.0, 0.0]
+    @next = 0.0
+  end
+
+  attr_reader :pose
+
+  def tick(t)
+    @hist << [t, *SimWorld.truth]
+    @hist.shift while @hist.size > 2 && @hist[1][0] <= t - @lag
+    return if t < @next
+
+    @next = t + COMMAND_PERIOD_MS / 1000.0
+    @pose = @hist.first[1, 3]
+  end
+end
+
+puts format("floor: static friction %.2f, kinetic %.2f (duty), slip x%.2f; SLAM %.2f s late",
+            opts[:static], opts[:kinetic], opts[:slip], opts[:lag])
+drive = CalibratedDrive.new
+drive.stop
+cal = Calibrator.new
+slam = FakeSlam.new(opts[:lag])
+t = 0.0
+cal.start(t, drive)
+while cal.active? && t < 120.0
+  t += DT
+  drive.tick(DT)
+  slam.tick(t)
+  cal.tick(t, DT, drive, *slam.pose, true)
+  sleep DT
+end
+result = cal.take_result
+puts format("took %.1f s", t)
+if result
+  puts format("expected: friction %.2f, speed per duty %.2f m/s, distance and turn x%.2f",
+              opts[:kinetic], SimWorld::MAX_SPEED, opts[:slip])
+end
+
+# A turn on the spot at the navigator's rate, then off at its speed: how far it goes on turning
+def turn_then_drive(drive)
+  reset_world
+  drive.stop
+  v = 0.0
+  w = 0.0
+  t = 0.0
+  th = nil
+  while t < 4.0
+    target = t < 2.0 ? [0.0, -0.8] : [0.15, 0.0]
+    th ||= SimWorld.truth[2] if t >= 2.0
+    v += (target[0] - v).clamp(-LINEAR_ACCEL * DT, LINEAR_ACCEL * DT)
+    w += (target[1] - w).clamp(-ANGULAR_ACCEL * DT, ANGULAR_ACCEL * DT)
+    drive.set(v, w)
+    drive.tick(DT)
+    sleep DT
+    t += DT
+  end
+  [th * 180 / Math::PI, (SimWorld.truth[2] - th) * 180 / Math::PI]
+end
+
+puts "turning on the spot at -0.8 rad/s for 2 s (-91.7 deg), then 0.15 m/s straight:"
+[["Drive", Drive.new], ["CalibratedDrive", drive]].each do |name, d|
+  spun, more = turn_then_drive(d)
+  puts format("  %-16s turned %6.1f deg, then %5.1f deg more after driving off", name, spun, more)
+end

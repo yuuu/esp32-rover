@@ -23,6 +23,7 @@ require_relative "sense"
 #   c.map = json                      # the slam VM's map for the page (:map), /api/map
 #   c.tick(t); c.commanded?(t) and c.wheels(t)   # every control period: the velocity to drive
 #   c.take_save and c.route / take_forget   # what main.rb must do in the flash
+#   c.take_calibrate / take_cancel_calibration   # start or stop Calibrator (main.rb)
 class Controller
   # the navigator's states (slam/navigator.rb's STATE_NAMES; the slam VM's file, not loaded here)
   NAV_STATES = %w[idle planning driving blocked no_path arrived aligning].freeze
@@ -32,6 +33,10 @@ class Controller
   attr_writer :map #: String
   attr_reader :sx, :sy, :stheta #: Float
   attr_reader :gx, :gy, :gtheta #: Float
+  attr_reader :px, :py, :ptheta #: Float
+  # Calibrator's state, which main.rb keeps up to date (calibrator.rb)
+  attr_accessor :calibrating #: bool
+  attr_accessor :calibration_status #: String
 
   #: (Array[Float]?) -> void
   def initialize(route)
@@ -67,7 +72,14 @@ class Controller
     @save = false
     @forget = false
     @map = '{"w":0}'
+    @calibrating = false
+    @calibration_status = ""
+    @calibrate = false
+    @cancel_calibration = false
   end
+
+  # Whether SLAM has its first scan (the pose is the map's)
+  def started? = @started
 
   def has_goal? = @has_goal
 
@@ -88,6 +100,7 @@ class Controller
       return @map
     when "cmd" # d=f|b|l|r|s: drive by hand, taking over from the navigator
       @autostart_at = -1.0
+      @cancel_calibration = true if @calibrating
       @mode = Sense::MANUAL
       @cmd_v = 0.0
       @cmd_w = 0.0
@@ -107,18 +120,25 @@ class Controller
         puts format("Goal set at (%.3f, %.3f) m, %.0f deg in the map", @gx, @gy, @gtheta * 180 / Math::PI)
       end
     when "home"
+      return state(t) if @calibrating
       @autostart_at = -1.0
       @homes_asked = @homes
       @mode = Sense::HOME
       puts "Going back to the start"
     when "start"
       @autostart_at = -1.0
-      if @has_goal
+      if @has_goal && !@calibrating
         @mode = Sense::SHUTTLE
         puts "Shuttling"
       end
     when "stop"
       stop
+    when "calibrate" # measure the floor (main.rb runs Calibrator)
+      if @started && !@calibrating
+        stop
+        @calibrate = true
+        puts "Calibrating the floor"
+      end
     when "reset" # the start is where the rover is now; the goal is forgotten
       if @started
         forget
@@ -139,15 +159,19 @@ class Controller
     auto = @autostart_at >= 0 ? @autostart_at - t : -1.0
     auto = 0.0 if @autostart_at >= 0 && auto < 0
     format('{"mode":"%s","sx":%.3f,"sy":%.3f,"stheta":%.3f,"goal":%s,"gx":%.3f,"gy":%.3f,"gtheta":%.3f,' \
-           '"x":%.3f,"y":%.3f,"theta":%.3f,"slam":%s,"nav":"%s","legs":%d,"autostart":%.1f,"link":%s}',
+           '"x":%.3f,"y":%.3f,"theta":%.3f,"slam":%s,"nav":"%s","legs":%d,"autostart":%.1f,"link":%s,' \
+           '"cal":%s,"calmsg":"%s"}',
            MODE_NAMES[@mode], @sx, @sy, @stheta, @has_goal ? "true" : "false", @gx, @gy, @gtheta, @px, @py, @ptheta,
-           @started ? "true" : "false", NAV_STATES[@nav], @legs, auto, fresh_report?(t) ? "true" : "false")
+           @started ? "true" : "false", NAV_STATES[@nav], @legs, auto, fresh_report?(t) ? "true" : "false",
+           @calibrating ? "true" : "false", @calibration_status)
   end
 
   # BOOT clicked: start or stop shuttling
   #: (Float) -> void
   def click(t)
-    if @mode == Sense::MANUAL && @autostart_at < 0
+    if @calibrating
+      @cancel_calibration = true
+    elsif @mode == Sense::MANUAL && @autostart_at < 0
       api("start", "", t)
     else
       stop
@@ -215,6 +239,20 @@ class Controller
     s
   end
 
+  # Whether the page asked to calibrate since the last call (main.rb starts Calibrator)
+  def take_calibrate
+    c = @calibrate
+    @calibrate = false
+    c
+  end
+
+  # Whether the page or BOOT asked to stop calibrating since the last call
+  def take_cancel_calibration
+    c = @cancel_calibration
+    @cancel_calibration = false
+    c
+  end
+
   # Whether the route was forgotten since the last call (main.rb clears it)
   def take_forget
     f = @forget
@@ -236,6 +274,7 @@ class Controller
   private
 
   def stop
+    @cancel_calibration = true if @calibrating
     @autostart_at = -1.0
     @mode = Sense::MANUAL
     @cmd_at = -1.0
