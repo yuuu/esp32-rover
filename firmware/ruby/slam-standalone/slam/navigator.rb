@@ -43,6 +43,9 @@ class Navigator
   attr_reader :start, :goal #: IntSlam::FPose
   attr_writer :start, :goal #: IntSlam::FPose
   attr_reader :v, :w #: Float
+  # for /api/log: the point it last steered for, how far off the heading, and the paths planned
+  attr_reader :lx, :ly, :alpha #: Float
+  attr_reader :plans #: Integer
 
   #: (IntSlam::FPose, IntSlam::FPose) -> void
   def initialize(start, goal)
@@ -64,6 +67,10 @@ class Navigator
     @w = 0.0
     @oi = [0]
     @oj = [0]
+    @lx = 0.0
+    @ly = 0.0
+    @alpha = 0.0
+    @plans = 0
   end
 
   def active? = @state != IDLE
@@ -237,6 +244,7 @@ class Navigator
       k += 1
     end
     @has_path = @planner.plan(map, pose.x, pose.y, target.x, target.y, @oi, @oj)
+    @plans += 1
     @index = 0
     if @has_path
       @next_plan = now + (@state == BLOCKED ? RETRY_S : REPLAN_S)
@@ -276,6 +284,9 @@ class Navigator
     lx = @planner.path_x[look]
     ly = @planner.path_y[look]
     alpha = IntSlam::FPose.wrap(Math.atan2(ly - pose.y, lx - pose.x) - pose.theta)
+    @lx = lx
+    @ly = ly
+    @alpha = alpha
 
     @turning = alpha.abs > (@turning ? TURN_DONE : TURN_ON_SPOT)
     if @turning
