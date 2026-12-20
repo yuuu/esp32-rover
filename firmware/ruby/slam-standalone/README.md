@@ -75,6 +75,14 @@ and keeps the old calibration, and so does a measure out of bounds (the `CAL_*` 
 `standalone_config.rb`). With no calibration stored the wheels run as the rover package's `Drive`
 runs them. Calibrate again when the rover moves to another floor.
 
+### The navigator's log
+`/api/log` answers the last 60 s of the slam VM's reports as CSV, ten a second: the command, the
+pose, the navigator's state, the point it steers for and how far off the heading, the paths it
+has planned, the wheels' measured velocities, how old the report's pose is and the longest SLAM
+step and navigator update behind it. With `WIFI_MODE = :sta` a PC on the same network can fetch
+it (`curl http://<address>/api/log`). Fetch it while the rover is stopped or waiting at an end:
+the 50 KB answer holds the 10 ms loop up while it goes out.
+
 ## How it runs
 ```
 core 0  main.rb        10 ms wheel control, BOOT, the X2's UART, the page (Web) and the DNS
