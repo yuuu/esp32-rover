@@ -31,6 +31,9 @@ require "rover"
 require "rover/lidar"
 require_relative "standalone_config"
 require_relative "route"
+require_relative "calibration"
+require_relative "calibrated_drive"
+require_relative "calibrator"
 require_relative "sense"
 require_relative "controller"
 require_relative "web"
@@ -115,8 +118,16 @@ Task.new(:slam, core: SLAM_CORE, stack_size: 32 * 1024)
 internal_ram("with the slam VM")
 puts route.nil? ? "No route stored: drive the rover to the goal from the page and set it there" : "Route: #{Route.describe(route)}"
 
-drive = Drive.new
+drive = CalibratedDrive.new
 drive.stop
+cal = Calibration.load
+if cal.nil?
+  puts "No calibration stored: the wheels run on the defaults (the page's Calibrate measures this floor)"
+else
+  drive.apply(cal)
+  puts "Calibration: #{Calibration.describe(cal)}"
+end
+calibrator = Calibrator.new
 controller = Controller.new(route)
 web = nil
 dns = nil
@@ -154,6 +165,7 @@ v = 0.0
 w = 0.0
 pressed_at = -1.0
 long_done = false
+button_up = false # BOOT seen up since boot
 pending = "".b
 sense_ticks = 0
 memory_ticks = 0
@@ -167,8 +179,11 @@ loop do
   t_ms = ((t - started) * 1000).to_i
   drive.tick(DT)
 
-  # BOOT: a click starts or stops, a long press forgets the route
-  if button.pressed?
+  # BOOT: a click starts or stops, a long press forgets the route. Only once it
+  # has been seen up: a serial monitor that resets the board through USB may
+  # hold BOOT's pin (GPIO0) down after the reset, which took for a long press
+  button_up = true unless button.pressed?
+  if button_up && button.pressed?
     pressed_at = t if pressed_at < 0
     if !long_done && t - pressed_at >= LONG_PRESS_S
       long_done = true
@@ -183,7 +198,7 @@ loop do
   dns&.poll
   web&.poll(t)
   while (c = command_q.pop(timeout: 0))
-    controller.report(c, t)
+    controller.report(c, t, drive.measured_v, drive.measured_w, t_ms)
   end
   if (mj = map_q.pop(timeout: 0))
     controller.map = mj
@@ -198,6 +213,10 @@ loop do
     Route.clear
     puts "Route forgotten: drive to a new goal and set it"
   end
+  calibrator.start(t, drive) if controller.take_calibrate
+  calibrator.cancel(drive) if controller.take_cancel_calibration
+  controller.calibrating = calibrator.active?
+  controller.calibration_status = calibrator.status
 
   # internal RAM is what runs short (Wi-Fi and FreeRTOS need it): watch it
   memory_ticks += 1
@@ -229,7 +248,16 @@ loop do
     was_fresh = fresh
   end
 
-  if !controller.commanded?(t)
+  if calibrator.active?
+    # Calibrator drives the wheels itself, on SLAM's pose
+    calibrator.tick(t, DT, drive, controller.px, controller.py, controller.ptheta, controller.started?)
+    v = 0.0
+    w = 0.0
+    unless calibrator.active?
+      r = calibrator.take_result
+      Calibration.save(r) unless r.nil?
+    end
+  elsif !controller.commanded?(t)
     if v != 0.0 || w != 0.0
       drive.stop
       v = 0.0

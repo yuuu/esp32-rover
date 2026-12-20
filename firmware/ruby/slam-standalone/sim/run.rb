@@ -107,7 +107,7 @@ end
                 IntSlam::FPose.new(msg.sx, msg.sy, msg.stheta),
                 IntSlam::FPose.new(msg.gx, msg.gy, msg.gtheta), msg.bytes)
     step_ms << brain.last_step_ms if brain.slam.scans > scans
-    controller.report(brain.report, t) if brain.command_due?(t_ms)
+    controller.report(brain.report, t, 0.0, 0.0, t_ms) if brain.command_due?(t_ms)
   end
   controller.tick(t)
   if phase == :home && controller.mode == Sense::MANUAL
